@@ -1,6 +1,6 @@
 # Code Analyzer
 
-Java와 Python 소스 코드를 정적 분석하는 Java 라이브러리이자 CLI이자 Docker 이미지입니다. Decaf는 토큰 분리와 지표만 지원합니다. 사람이 쓴 코드와 AI가 생성한 코드를 리뷰할 때 쓰도록 만들었습니다.
+Java와 Python 소스 코드를 정적 분석하는 Java 라이브러리이자 CLI이자 Docker 이미지입니다. JavaScript·JSX(React)·TypeScript·TSX(React)·XML·Decaf는 토큰 분리와 지표를 지원합니다. 사람이 쓴 코드와 AI가 생성한 코드를 리뷰할 때 쓰도록 만들었습니다.
 
 ## 폴더 구성
 
@@ -17,15 +17,27 @@ Java와 Python 소스 코드를 정적 분석하는 Java 라이브러리이자 C
 
 | 기능 | 내용 |
 |---|---|
-| **토큰 분리** | 직접 구현한 렉서입니다. Python의 `INDENT`/`DEDENT`, f-string(PEP 701), Java 텍스트 블록을 처리합니다. |
-| **구문분석** | 재귀 하강 파서가 두 언어 공통 형태의 AST를 만듭니다. 오류가 있어도 다음 문장부터 분석을 계속합니다. |
+| **토큰 분리** | 직접 구현한 렉서입니다. Python의 `INDENT`/`DEDENT`, f-string(PEP 701), Java 텍스트 블록, JavaScript 문자열·정규식·JSX 마크업을 처리합니다. |
+| **구문분석** | Java·Python 재귀 하강 파서가 공통 형태의 AST를 만듭니다. 오류가 있어도 다음 문장부터 분석을 계속합니다. |
 | **난이도 측정** | 순환 복잡도, Halstead, 중첩 깊이, 줄 수를 계산해 `EASY`~`VERY_HARD` 등급을 매깁니다. |
 | **품질 규칙** | 14개. 빈 catch, 도달할 수 없는 코드, 가변 기본 인자, 쓰지 않는 import, 미구현 placeholder, 중복 코드 등. |
 | **보안 규칙** | 15개, CWE 번호 포함. SQL·명령어·코드 주입, 하드코딩된 비밀값, 안전하지 않은 역직렬화, 취약한 해시와 암호, TLS 검증 끄기, XXE 등. |
 | **클론 탐지** | 토큰을 정규화해 복사 코드(Type-1/2)를 찾고, 두 소스의 유사도를 계산합니다. |
-| **스타일 지표** | 문서화 비율, 타입 힌트 비율, 이름 규칙 일관성. ⚠️ 작성자(사람/AI)를 판정하는 기능이 **아닙니다**. |
+| **스타일 지표** | Java·Python의 문서화 비율, 타입 힌트 비율, 이름 규칙 일관성. ⚠️ 작성자(사람/AI)를 판정하는 기능이 **아닙니다**. |
 
 런타임 의존성이 없고 Java 8 이상에서 동작합니다.
+
+| 언어 | 확장자 | 토큰·지표·클론 | 구문·품질·보안 규칙 |
+| --- | --- | --- | --- |
+| Java, Python | `.java`, `.py`, `.pyw` | 지원 | 지원 |
+| JavaScript | `.js`, `.mjs`, `.cjs` | 지원 | 미지원 |
+| React JSX | `.jsx` | 지원 | 미지원 |
+| TypeScript | `.ts`, `.mts`, `.cts` | 지원 | 미지원 |
+| React TSX | `.tsx` | 지원 | 미지원 |
+| XML | `.xml` | 지원 | 미지원 |
+| Decaf | `.decaf`, `.frag` | 지원 | 미지원 |
+
+React는 별도 프로그래밍 언어가 아니라 JavaScript 안에 마크업을 쓰는 JSX 문법을 사용합니다. API에서 `language: "react"`는 JSX로 처리하고 TypeScript React 파일은 `language: "tsx"` 또는 `.tsx` 파일 이름을 사용하세요. `/languages`의 `syntaxAndRules`와 `/analyze`의 `rulesApplied`로 규칙 검사 적용 여부를 확인할 수 있습니다. JavaScript 계열의 함수·복잡도 지표는 토큰에 기반한 근사치이며, 템플릿 문자열 안의 `${...}`는 하나의 문자열 토큰으로 셉니다. **새 언어의 AI 작성 여부를 판정하는 모델은 아직 없습니다.**
 
 ## 검증 결과
 
@@ -35,6 +47,8 @@ Java와 Python 소스 코드를 정적 분석하는 Java 라이브러리이자 C
 | CPython 3.14 표준 라이브러리 | 3,602개 파일, 99만 줄 | 1 (CPython이 일부러 넣은 잘못된 코드) | 0 | 0 | 약 16만 줄/초 |
 
 보안 규칙은 이 두 코드베이스에 돌려 오탐을 줄였습니다. JDK에서 하드코딩 비밀값 오탐은 0건입니다.
+
+JavaScript 계열 렉서는 Sircle `WebContent`의 `.js`·`.ts` 1,475개 중 API 시험 크기인 900KB 이하 1,461개를 읽었고 어휘 오류는 0건이었습니다. 나머지 14개 대형 파일은 이 시험에서 제외했습니다. 결과는 로컬 `data/origin/sircle-script-audit.json`에 있습니다. 이 검증은 JavaScript 구문·보안 규칙이나 AI 작성 여부의 정확도를 뜻하지 않습니다.
 
 ## 설치 (JitPack)
 
@@ -101,7 +115,7 @@ Java가 설치돼 있다면 jar로 바로 실행해도 됩니다: `java -jar cod
 | `clones <file>... [--min-tokens N]` / `similarity <a> <b>` | 클론과 유사도 |
 | `serve [--port 8080] [--host 127.0.0.1]` | REST API 서버 |
 
-**REST API**: `POST /analyze`, `/metrics`, `/tokenize`는 `{"language": "python", "code": "..."}` 또는 `{"name": "app.py", "code": "..."}` 형식을 받습니다. `POST /clones`는 `{"files": [...], "minTokens": 30}`, `POST /similarity`는 `{"first": {...}, "second": {...}}`를 받습니다. `GET /health`와 `/languages`도 있습니다. 요청 본문은 1 MiB까지 받습니다. 인증과 요청 수 제한이 없으니 인터넷에 그대로 공개하지 마세요.
+**REST API**: `POST /analyze`, `/metrics`, `/tokenize`는 `{"language": "python", "code": "..."}` 또는 `{"name": "App.tsx", "code": "const App = () => <h1>Hello</h1>;"}` 형식을 받습니다. `POST /clones`는 `{"files": [...], "minTokens": 30}`, `POST /similarity`는 `{"first": {...}, "second": {...}}`를 받습니다. `GET /health`와 `/languages`도 있습니다. 요청 본문은 1 MiB까지 받습니다. 인증과 요청 수 제한이 없으니 인터넷에 그대로 공개하지 마세요.
 
 ### AI 작성 코드 검토용 평가 실험
 
@@ -142,6 +156,33 @@ python tools/evaluate_origin.py data/origin/manifest.csv --features-out origin-f
 
 학습 과제의 짝 비교에서 AI 코드의 토큰 수 중앙 차이는 Rosetta에서 사람 코드보다 **+16**, HumanVsAICode에서 **−19.3**입니다. 출처마다 방향이 달라 코드 길이가 안정적인 작성 주체 신호라고 볼 수 없습니다. 이 비교는 공개 데이터의 기준선 실험이며 실제 검토 요청 API에 넣을 모델로 확정하지 않았습니다.
 
+### 확장 공개 데이터와 XML 검증 (2026-12-01)
+
+`tools/benchmark_public_origin.py`는 [HumanVsAICode](https://huggingface.co/datasets/OSS-forge/HumanVsAICode)에서 언어별 5,000개 과제를 무작위 추출하고, [H-AIRosettaMP](https://huggingface.co/datasets/isThisYouLLM/H-AIRosettaMP)의 Java·Python 과제는 모두 사용합니다. 같은 과제는 학습·시험에 나누지 않고, 반복 수록된 Rosetta 사람 코드는 중복 제거합니다. Rosetta 원본의 들여쓰기용 NBSP는 일반 공백으로 바꿔 분석합니다. 원본 데이터의 이용 조건은 각 데이터셋 페이지에서 확인하세요.
+
+실험을 다시 하려면 `python -m pip install duckdb scikit-learn` 후 원본 파일을 `data/origin/public_cache/` 아래 다음 이름으로 저장하고 위의 API 서버를 실행하세요. 이번 실험의 데이터셋 리비전은 HumanVsAICode `03cac5dd2096c8901cb7a74e2ecbd26624ada497`, H-AIRosettaMP `050f4df73df163e6436a0b06014227e9d1d5d87f`입니다.
+
+- `HumanVsAICode-java.jsonl` ← HumanVsAICode의 `java_dataset.jsonl`
+- `HumanVsAICode-python.jsonl` ← HumanVsAICode의 `python_dataset.jsonl`
+- `H-AIRosettaMP.parquet` ← H-AIRosettaMP의 `data/train-00000-of-00001.parquet`
+
+```text
+python tools/benchmark_public_origin.py --server http://127.0.0.1:8080 --oss-groups 5000 --workers 8
+```
+
+결과는 Git에서 제외한 `data/origin/expanded-benchmark/report.json`과 언어별 특징 CSV에 남습니다. 같은 과제끼리 분리한 보류 시험 결과는 다음과 같습니다. 모델은 각 언어의 학습 데이터에서 선택한 스타일 특징 + 로지스틱 회귀입니다.
+
+| 언어 | 분석 시도 / 특징 추출 | 사람 코드 오탐 | AI 코드 검출 |
+| --- | ---: | ---: | ---: |
+| Java | 26,586 / 26,532 | 121 / 1,201 | 1,869 / 4,105 |
+| Python | 27,563 / 27,330 | 106 / 1,191 | 800 / 4,148 |
+
+출처별 차이가 큽니다. Rosetta 사람 코드 오탐은 Java 87/176, Python 60/197이었고, HumanVsAICode 사람 코드는 Java 34/1,025, Python 46/994였습니다. 이 공개 데이터 결과만으로 실제 제출 코드의 작성자를 판정하면 안 됩니다.
+
+WebSquare XML 1,031개는 `tools/audit_xml_corpus.py`로 검사했습니다. 모두 XML 파서로 읽혔고 `<script>` 요소는 1,572개였습니다. 새 XML 렉서도 1,031개를 모두 어휘 오류 없이 읽었습니다(1,030개 API, 1 MiB 요청 제한을 넘는 1개 CLI). 사용자 확인에 따른 `human` 라벨과 원본 파일 SHA-256은 `data/origin/sircle-xml-manifest.csv`에, XML 검사 결과는 `data/origin/sircle-xml-audit.json`과 `data/origin/sircle-xml-lexer-audit.json`에 로컬로 저장했습니다. 다시 파싱 검사와 매니페스트 생성을 하려면 `python tools/audit_xml_corpus.py "<XML 폴더>" --out data/origin/sircle-xml-audit.json --manifest-out data/origin/sircle-xml-manifest.csv`를 실행하세요. 현재 API는 XML의 토큰·지표만 계산하며 내부 JavaScript 자동 추출과 XML 구문·보안 규칙은 지원하지 않습니다. 비교할 AI 작성 XML도 없어 AI 작성 여부 오탐률은 아직 측정할 수 없습니다.
+
+같은 Sircle 프로젝트의 `src/kr/co/sw/trade` Java 678개도 사용자 확인에 따라 모두 `human`으로 취급해 별도 시험했습니다. `python tools/evaluate_human_java_corpus.py "<Java 폴더>" --server http://127.0.0.1:8080`을 실행하면, 공개 데이터의 **학습 분할로만** 학습한 Java 모델과 임계값을 고정한 채 모든 파일의 점수를 `data/origin/sircle-java-audit/`에 기록합니다. 678개 모두 어휘·지표 분석에 성공했지만 **571개(84.2%)가 AI 검토 대상으로 잘못 표시**됐습니다. 공개 학습 데이터의 사람 코드 줄 수 중앙값은 11줄, Sircle은 112줄이어서 입력 형태부터 크게 다릅니다. 이 모델은 실제 파일 단위 판정에 사용하면 안 됩니다. Sircle 파일을 모델 학습이나 임계값 조정에 사용하지 않았습니다.
+
 ## 규칙
 
 **보안** (규칙 이름 · CWE)
@@ -173,7 +214,7 @@ python tools/evaluate_origin.py data/origin/manifest.csv --features-out origin-f
 ## 개발
 
 ```bash
-mvn test                              # 테스트 95개 (Decaf 과제 샘플 16개 포함)
+mvn test                              # Decaf 과제 샘플을 포함한 전체 테스트
 docker build -t code-analyzer:dev .   # JDK 17 + Maven 3.9 고정 환경에서 빌드와 테스트
 ```
 

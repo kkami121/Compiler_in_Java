@@ -38,9 +38,11 @@ public final class MetricsCalculator {
             }
         }
 
+        boolean script = language == Language.JAVASCRIPT || language == Language.JSX
+                || language == Language.TYPESCRIPT || language == Language.TSX;
         CodeStructure structure = language == Language.PYTHON
                 ? IndentStructureAnalyzer.analyze(tokens)
-                : BraceStructureAnalyzer.analyze(tokens);
+                : BraceStructureAnalyzer.analyze(tokens, script);
         List<CodeStructure.FunctionSpan> spans = new ArrayList<>(structure.functions);
         spans.sort(Comparator.comparingInt(span -> span.start));
 

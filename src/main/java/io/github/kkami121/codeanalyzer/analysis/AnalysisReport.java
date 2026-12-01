@@ -92,7 +92,7 @@ public final class AnalysisReport {
         return parseErrors;
     }
 
-    /** 구문분석을 해서 규칙 검사를 했는지 (Decaf는 지표만 계산). */
+    /** 구문분석과 규칙 검사를 실제로 적용했는지. */
     public boolean rulesApplied() {
         return style != null;
     }

@@ -22,10 +22,20 @@ MODELS = {"logistic": lambda: make_pipeline(StandardScaler(), LogisticRegression
 
 
 def threshold(scores, labels, budget=.10):
-    candidates = sorted(set(scores)) + [max(scores) + 1]
+    ranked = sorted(zip(scores, labels), key=lambda item: item[0], reverse=True)
     human = sum(label == 0 for label in labels)
-    eligible = [t for t in candidates if sum(s >= t and y == 0 for s, y in zip(scores, labels)) / human <= budget]
-    return max(eligible, key=lambda t: (sum(s >= t and y == 1 for s, y in zip(scores, labels)), -t))
+    cutoff = ranked[0][0] + 1
+    flagged_human = 0
+    index = 0
+    while index < len(ranked):
+        score = ranked[index][0]
+        while index < len(ranked) and ranked[index][0] == score:
+            flagged_human += ranked[index][1] == 0
+            index += 1
+        if flagged_human / human > budget:
+            break
+        cutoff = score
+    return cutoff
 
 
 def counts(labels, flags):

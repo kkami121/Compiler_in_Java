@@ -98,6 +98,7 @@ public final class JsonMapper {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("source", report.sourceName());
         map.put("language", report.language());
+        map.put("rulesApplied", report.rulesApplied());
         map.put("highestSeverity", report.highestSeverity());
         map.put("severityCounts", report.severityCounts());
         Map<String, Object> structure = new LinkedHashMap<>();

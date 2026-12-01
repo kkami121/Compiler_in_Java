@@ -9,7 +9,7 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * 중괄호 언어(Java, Decaf)의 함수와 블록 중첩을 찾는다.
+ * 중괄호 언어(Java, JavaScript 계열, Decaf)의 함수와 블록 중첩을 찾는다.
  *
  * <p>{@code 이름(...) [throws ...] {} 형태를 메서드/생성자 본문으로 본다. 클래스 본문과 배열 초기화
  * 중괄호는 중첩으로 세지 않는다. 중괄호 없는 {@code if (x) y;}는 중첩으로 세지 않는다.
@@ -33,13 +33,17 @@ final class BraceStructureAnalyzer {
 
     /** @param tokens 주석을 뺀 코드 토큰 */
     static CodeStructure analyze(List<Token> tokens) {
+        return analyze(tokens, false);
+    }
+
+    static CodeStructure analyze(List<Token> tokens, boolean script) {
         CodeStructure structure = new CodeStructure();
         Deque<Frame> stack = new ArrayDeque<>();
 
         for (int i = 0; i < tokens.size(); i++) {
             Token token = tokens.get(i);
             if (token.isOperator("{")) {
-                CodeStructure.FunctionSpan function = functionAt(tokens, i);
+                CodeStructure.FunctionSpan function = functionAt(tokens, i, script);
                 if (function != null) {
                     structure.functions.add(function);
                     stack.push(new Frame(FrameKind.FUNCTION, function));
@@ -60,6 +64,15 @@ final class BraceStructureAnalyzer {
         for (CodeStructure.FunctionSpan function : structure.functions) {
             if (function.end < 0) {
                 function.end = tokens.size() - 1; // 닫히지 않은 함수
+            }
+        }
+        if (script) {
+            for (int i = 0; i + 1 < tokens.size(); i++) {
+                if (tokens.get(i).isOperator("=>") && !tokens.get(i + 1).isOperator("{")) {
+                    CodeStructure.FunctionSpan arrow = new CodeStructure.FunctionSpan(arrowName(tokens, i), i);
+                    arrow.end = conciseArrowEnd(tokens, i + 1);
+                    structure.functions.add(arrow);
+                }
             }
         }
         return structure;
@@ -84,8 +97,23 @@ final class BraceStructureAnalyzer {
     }
 
     /** i 위치의 '{'가 메서드/생성자 본문이면 그 함수, 아니면 null. */
-    private static CodeStructure.FunctionSpan functionAt(List<Token> tokens, int brace) {
+    private static CodeStructure.FunctionSpan functionAt(List<Token> tokens, int brace, boolean script) {
         int j = brace - 1;
+        if (script && j >= 0 && tokens.get(j).isOperator("=>")) {
+            return new CodeStructure.FunctionSpan(arrowName(tokens, j), j);
+        }
+        if (script && j >= 2 && !tokens.get(j).isOperator(")")) {
+            for (int k = j - 1; k >= Math.max(0, j - 16); k--) {
+                if (tokens.get(k).isOperator(")") && tokens.get(k + 1).isOperator(":")) {
+                    j = k; // TypeScript return type between ')' and '{'.
+                    break;
+                }
+                if (tokens.get(k).isOperator(";") || tokens.get(k).isOperator("{")
+                        || tokens.get(k).isOperator("}")) {
+                    break;
+                }
+            }
+        }
         // throws A, B.C 건너뛰기
         int k = j;
         while (k >= 0 && (tokens.get(k).kind() == TokenKind.IDENTIFIER || tokens.get(k).isOperator(".")
@@ -103,6 +131,10 @@ final class BraceStructureAnalyzer {
             return null;
         }
         Token name = tokens.get(open - 1);
+        if (script && (name.isKeyword("function") || name.isOperator("*") && open >= 2
+                && tokens.get(open - 2).isKeyword("function"))) {
+            return new CodeStructure.FunctionSpan("<anonymous>", open - 1);
+        }
         if (name.kind() != TokenKind.IDENTIFIER) {
             return null; // if (...) {, while (...) { 등은 키워드
         }
@@ -116,6 +148,44 @@ final class BraceStructureAnalyzer {
             }
         }
         return new CodeStructure.FunctionSpan(name.text(), open - 1);
+    }
+
+    private static String arrowName(List<Token> tokens, int arrow) {
+        for (int i = arrow - 1; i >= Math.max(1, arrow - 30); i--) {
+            if (tokens.get(i).isOperator("=") && tokens.get(i - 1).kind() == TokenKind.IDENTIFIER) {
+                return tokens.get(i - 1).text();
+            }
+            if (tokens.get(i).isOperator(";") || tokens.get(i).isOperator("{")) {
+                break;
+            }
+        }
+        return "<arrow>";
+    }
+
+    private static int conciseArrowEnd(List<Token> tokens, int start) {
+        int parens = 0;
+        int brackets = 0;
+        int braces = 0;
+        for (int i = start; i < tokens.size(); i++) {
+            Token token = tokens.get(i);
+            if (token.isOperator("(")) parens++;
+            else if (token.isOperator("[")) brackets++;
+            else if (token.isOperator("{")) braces++;
+            else if (token.isOperator(")")) {
+                if (parens == 0) return Math.max(start, i - 1);
+                parens--;
+            } else if (token.isOperator("]")) {
+                if (brackets == 0) return Math.max(start, i - 1);
+                brackets--;
+            } else if (token.isOperator("}")) {
+                if (braces == 0) return Math.max(start, i - 1);
+                braces--;
+            } else if ((token.isOperator(";") || token.isOperator(","))
+                    && parens == 0 && brackets == 0 && braces == 0) {
+                return Math.max(start, i - 1);
+            }
+        }
+        return tokens.size() - 1;
     }
 
     /** 반환형/수식어 뒤({@code int f(}, {@code List<X> f(}, {@code int[] f(}) 또는 문장 경계 뒤(생성자). */

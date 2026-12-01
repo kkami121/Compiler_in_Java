@@ -56,7 +56,7 @@ public final class CodeAnalyzer {
 
     /**
      * 종합 분석: 지표, 구조, 품질/보안 발견 사항(CWE), 스타일 지표.
-     * Decaf는 구문분석을 지원하지 않아 지표만 계산한다.
+     * 구문분석을 지원하지 않는 언어는 지표만 계산한다.
      */
     public static AnalysisReport analyze(SourceFile file) {
         return Analyzer.analyze(file);

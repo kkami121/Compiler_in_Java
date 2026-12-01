@@ -7,6 +7,7 @@ public enum TokenKind {
     INTEGER_LITERAL,
     FLOAT_LITERAL,
     STRING_LITERAL,
+    REGEX_LITERAL,
     CHAR_LITERAL,
     BOOLEAN_LITERAL,
     NULL_LITERAL,
@@ -25,6 +26,7 @@ public enum TokenKind {
             case INTEGER_LITERAL:
             case FLOAT_LITERAL:
             case STRING_LITERAL:
+            case REGEX_LITERAL:
             case CHAR_LITERAL:
             case BOOLEAN_LITERAL:
             case NULL_LITERAL:

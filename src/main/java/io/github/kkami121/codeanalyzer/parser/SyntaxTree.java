@@ -23,7 +23,7 @@ public final class SyntaxTree {
     /**
      * 어휘분석 결과를 구문분석한다.
      *
-     * @throws UnsupportedOperationException 구문분석을 지원하지 않는 언어 (Decaf)
+     * @throws UnsupportedOperationException 구문분석을 지원하지 않는 언어
      */
     public static SyntaxTree parse(LexResult lexResult) {
         switch (lexResult.language()) {

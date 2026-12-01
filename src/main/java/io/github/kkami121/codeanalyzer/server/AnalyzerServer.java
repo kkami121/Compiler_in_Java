@@ -8,6 +8,7 @@ import io.github.kkami121.codeanalyzer.SourceFile;
 import io.github.kkami121.codeanalyzer.clone.CloneDetector;
 import io.github.kkami121.codeanalyzer.json.Json;
 import io.github.kkami121.codeanalyzer.json.JsonMapper;
+import io.github.kkami121.codeanalyzer.parser.SyntaxTree;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -94,6 +95,7 @@ public final class AnalyzerServer {
                     item.put("name", language.name().toLowerCase());
                     item.put("displayName", language.displayName());
                     item.put("extensions", language.extensions());
+                    item.put("syntaxAndRules", SyntaxTree.isSupported(language));
                     languages.add(item);
                 }
                 send(exchange, 200, languages);

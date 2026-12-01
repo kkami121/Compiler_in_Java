@@ -2,8 +2,10 @@ package io.github.kkami121.codeanalyzer;
 
 import io.github.kkami121.codeanalyzer.lexer.DecafLexer;
 import io.github.kkami121.codeanalyzer.lexer.JavaLexer;
+import io.github.kkami121.codeanalyzer.lexer.JavaScriptLexer;
 import io.github.kkami121.codeanalyzer.lexer.Lexer;
 import io.github.kkami121.codeanalyzer.lexer.PythonLexer;
+import io.github.kkami121.codeanalyzer.lexer.XmlLexer;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -14,7 +16,12 @@ import java.util.Locale;
 public enum Language {
     JAVA("Java", new JavaLexer(), "java"),
     PYTHON("Python", new PythonLexer(), "py", "pyw"),
-    DECAF("Decaf", new DecafLexer(), "decaf", "frag");
+    DECAF("Decaf", new DecafLexer(), "decaf", "frag"),
+    XML("XML", new XmlLexer(), "xml"),
+    JAVASCRIPT("JavaScript", new JavaScriptLexer("javascript", true), "js", "mjs", "cjs"),
+    JSX("React JSX", new JavaScriptLexer("jsx", true), "jsx"),
+    TYPESCRIPT("TypeScript", new JavaScriptLexer("typescript", false), "ts", "mts", "cts"),
+    TSX("React TSX", new JavaScriptLexer("tsx", true), "tsx");
 
     private final String displayName;
     private final Lexer lexer;
@@ -50,12 +57,16 @@ public enum Language {
         if (key.startsWith(".")) {
             key = key.substring(1);
         }
+        if (key.equals("react")) {
+            return JSX;
+        }
         for (Language language : values()) {
             if (language.name().toLowerCase(Locale.ROOT).equals(key) || language.extensions.contains(key)) {
                 return language;
             }
         }
-        throw new IllegalArgumentException("Unsupported language: " + name + " (supported: java, python, decaf)");
+        throw new IllegalArgumentException("Unsupported language: " + name
+                + " (supported: java, python, javascript, jsx, typescript, tsx, xml, decaf)");
     }
 
     /**

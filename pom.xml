@@ -11,8 +11,8 @@
 
     <name>Code Analyzer</name>
     <description>
-        Source code analysis library for Java, Python and Decaf: tokenization, parsing,
-        complexity metrics, quality/security findings (CWE) and clone detection. No runtime dependencies.
+        Source code analysis for Java and Python, with tokenization and metrics for JavaScript,
+        JSX, TypeScript, TSX, XML and Decaf. No runtime dependencies.
     </description>
     <url>https://github.com/kkami121/Compiler_in_Java</url>
 

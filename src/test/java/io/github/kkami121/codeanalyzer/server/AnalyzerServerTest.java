@@ -73,6 +73,31 @@ class AnalyzerServerTest {
     }
 
     @Test
+    void reactFilesExposeMetricOnlyCapability() throws IOException {
+        Response languages = request("GET", "/languages", null);
+        assertEquals(200, languages.status);
+        List<?> entries = (List<?>) Json.parse(languages.body);
+        assertTrue(entries.stream().anyMatch(entry -> "TSX".equals(((Map<?, ?>) entry).get("name").toString().toUpperCase())
+                && Boolean.FALSE.equals(((Map<?, ?>) entry).get("syntaxAndRules"))));
+
+        Response analysis = request("POST", "/analyze",
+                "{\"name\":\"App.tsx\",\"code\":\"const App = () => <h1>Hello</h1>;\"}");
+        assertEquals(200, analysis.status);
+        Map<?, ?> body = (Map<?, ?>) Json.parse(analysis.body);
+        assertEquals("TSX", body.get("language"));
+        assertEquals(false, body.get("rulesApplied"));
+        assertTrue((Long) ((Map<?, ?>) body.get("metrics")).get("tokenCount") > 0);
+
+        Response alias = request("POST", "/tokenize", "{\"language\":\"react\",\"code\":\"<div />\"}");
+        assertEquals(200, alias.status);
+        assertEquals("JSX", ((Map<?, ?>) Json.parse(alias.body)).get("language"));
+
+        Response xml = request("POST", "/metrics", "{\"name\":\"screen.xml\",\"code\":\"<root a='x'/>\"}");
+        assertEquals(200, xml.status);
+        assertEquals("XML", ((Map<?, ?>) Json.parse(xml.body)).get("language"));
+    }
+
+    @Test
     void clonesAndSimilarity() throws IOException {
         String code = "def f(a, b):\\n    total = a + b\\n    for i in range(a):\\n        total += i * b\\n    return total\\n";
         String file = "{\"name\": \"%s\", \"code\": \"" + code + "\"}";

@@ -34,7 +34,8 @@ public final class Main {
             "  similarity <fileA> <fileB>",
             "  serve [--port 8080] [--host 127.0.0.1]",
             "",
-            "Languages: java, python, decaf (detected from the file extension unless --language is given)");
+            "Languages: java, python, javascript, jsx, typescript, tsx, xml, decaf",
+            "  JavaScript/JSX/TypeScript/TSX, XML and Decaf: tokens and metrics only");
 
     private Main() {
     }
