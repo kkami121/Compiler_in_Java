@@ -53,6 +53,15 @@ class AnalyzerTest {
     }
 
     @Test
+    void sqlInjectionIgnoresFixedStringConstants() {
+        assertNone(java("class T { static final String CHANNEL = \"events\"; "
+                + "void listen(java.sql.Statement st) throws Exception { st.execute(\"LISTEN \" + CHANNEL + \";\"); } }"),
+                "sql-injection");
+        assertHas(java("class T { void run(java.sql.Statement st, String channel) throws Exception { "
+                + "st.execute(\"LISTEN \" + channel); } }"), "sql-injection", Severity.HIGH);
+    }
+
+    @Test
     void commandInjectionResolvesImportAliases() {
         List<Finding> findings = python("import subprocess as sp\nfrom os import system\n"
                 + "def f(path):\n"

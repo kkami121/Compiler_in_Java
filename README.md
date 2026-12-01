@@ -2,6 +2,19 @@
 
 Java와 Python 소스 코드를 정적 분석하는 Java 라이브러리이자 CLI이자 Docker 이미지입니다. Decaf는 토큰 분리와 지표만 지원합니다. 사람이 쓴 코드와 AI가 생성한 코드를 리뷰할 때 쓰도록 만들었습니다.
 
+## 폴더 구성
+
+| 폴더 | 역할 | Git 포함 여부 |
+| --- | --- | --- |
+| `src/main/java/` | 어휘·구문 분석기, 지표·보안 규칙, CLI와 HTTP API의 Java 구현 | 포함 |
+| `src/test/java/`, `src/test/resources/` | JUnit 테스트와 Decaf 입력·기대 출력 샘플 | 포함 |
+| `tools/` | AI 작성 코드 검토 실험의 특징 추출·모델 비교 Python 스크립트와 자체 테스트 | 포함 (`__pycache__/` 제외) |
+| `data/origin/` | 출처 라벨을 적은 매니페스트, 가져온 코드 샘플, 특징 CSV와 평가 보고서 등 로컬 실험 데이터 | 제외 |
+| `target/` | Maven 빌드가 생성한 JAR, 컴파일 결과, 테스트 보고서, API 문서 | 제외; `mvn package`로 재생성 |
+| `.vscode/` | 에디터 실행 설정 | 포함 (코드 실행에는 필수 아님) |
+
+`data/origin/`과 `target/`은 `.gitignore`에 등록돼 있습니다. 새로 받은 저장소에는 이 폴더가 없을 수 있습니다.
+
 | 기능 | 내용 |
 |---|---|
 | **토큰 분리** | 직접 구현한 렉서입니다. Python의 `INDENT`/`DEDENT`, f-string(PEP 701), Java 텍스트 블록을 처리합니다. |
@@ -89,6 +102,45 @@ Java가 설치돼 있다면 jar로 바로 실행해도 됩니다: `java -jar cod
 | `serve [--port 8080] [--host 127.0.0.1]` | REST API 서버 |
 
 **REST API**: `POST /analyze`, `/metrics`, `/tokenize`는 `{"language": "python", "code": "..."}` 또는 `{"name": "app.py", "code": "..."}` 형식을 받습니다. `POST /clones`는 `{"files": [...], "minTokens": 30}`, `POST /similarity`는 `{"first": {...}, "second": {...}}`를 받습니다. `GET /health`와 `/languages`도 있습니다. 요청 본문은 1 MiB까지 받습니다. 인증과 요청 수 제한이 없으니 인터넷에 그대로 공개하지 마세요.
+
+### AI 작성 코드 검토용 평가 실험
+
+어휘 분석 결과만으로 작성 주체를 확정할 수 없습니다. 사람에게 검토를 요청할 신호가 유용한지 확인하려면 출처가 확인된 코드를 먼저 모아야 합니다. `data/origin/manifest.csv`에 샘플별로 다음 값을 기록하세요.
+
+`data/origin/`은 로컬 실험 데이터이므로 Git에 포함하지 않습니다. 아래 샘플 수와 수치는 이 작업 환경에서 수행한 실험 기록입니다. 새로 받은 저장소에서는 직접 매니페스트와 소스 파일을 준비해야 합니다.
+
+현재 목록에는 Python 코드 300개가 들어 있습니다. [H-AIRosettaMP](https://huggingface.co/datasets/isThisYouLLM/H-AIRosettaMP) (MIT, Gurioli 외, SANER 2025)에서 Rosetta Code 출처 사람 코드 50개와 StarCoder2 생성 코드 50개를 같은 과제별로 짝지었습니다. [HumanVsAICode](https://huggingface.co/datasets/OSS-forge/HumanVsAICode) (CC BY-SA 4.0, Cotroneo 외, ISSRE 2025)에서 CodeSearchNet 출처 사람 코드 50개와 같은 함수에 대한 ChatGPT·DeepSeek·Qwen 생성 코드 각 50개를 추가했습니다. 각 출처에서 원본 과제 또는 함수 그룹의 절반을 학습, 절반을 시험에 배정했습니다. `provenance`에는 데이터셋 원본 행 번호와 생성 모델을 기록했습니다. 현재 어휘 분석기에서 오류 없이 읽히는 샘플만 선별했습니다. 이 데이터는 공개 연구 데이터의 특정 생성 방식에 한정되며 실제 제출 코드의 작성 주체를 대표하지 않습니다.
+
+| 열 | 의미 |
+| --- | --- |
+| `path` | 목록 파일 기준 상대 경로의 UTF-8 소스 파일 |
+| `label` | 작성 과정이 확인된 `human` 또는 `ai` |
+| `language` | `java` 또는 `python` (처음에는 한 언어씩 평가 권장) |
+| `group` | 같은 과제·원본·파생본을 묶는 식별자 |
+| `split` | `train` 또는 `test`; 같은 그룹은 양쪽에 넣지 않음 |
+| `provenance` | 라벨의 근거(작성 기록, 생성 도구·모델·설정 등) |
+
+기존 저장소의 소스 파일은 작성 이력이 검증되지 않았으므로 사람 작성 샘플로 자동 분류하지 않았습니다. AI 생성 샘플은 프롬프트와 모델을 기록하고, 사람 작성 샘플은 AI 도구 사용 여부를 확인하세요. 과제와 난이도가 비슷한 두 집단을 모으고, 생성 코드의 수정본과 동일 과제의 변형은 같은 `group`에 넣으세요. 제출 코드에 개인정보나 비밀값이 있으면 수집 전에 제거하세요.
+
+서버를 실행한 다음 평가 스크립트를 사용합니다.
+
+```text
+mvn package
+java -jar target/code-analyzer-0.2.0.jar serve --host 127.0.0.1 --port 8080
+python tools/evaluate_origin.py data/origin/manifest.csv --features-out origin-features.csv
+```
+
+스크립트는 기존 `/tokenize`와 `/metrics` API에서 토큰 수, 식별자·리터럴 비율, 주석 비율, 코드 줄 수, 함수 수, 평균 복잡도, 최대 중첩 깊이를 뽑습니다. 어휘 오류가 있는 파일은 중단합니다. 학습 데이터의 두 집단 중심까지 거리를 비교하는 단순 기준 모델을 쓰며, 학습 데이터의 특징 중앙값과 허용 오탐률 0%, 5%, 10%, 20%에서 시험 데이터의 오탐률·AI 코드 재현율을 출력합니다. 기준값은 학습 데이터에서만 정합니다. 이는 **평가용 기준선**이며 결과를 AI 작성 확률이나 확정 판정으로 해석하면 안 됩니다.
+
+현재 시험 데이터는 사람 코드 50개, AI 코드 100개입니다. 학습 허용 오탐률 0% 기준에서는 시험 오탐 1/50, AI 검출 1/100입니다. 학습 허용 오탐률 5% 기준에서는 시험 오탐 4/50, AI 검출 11/100입니다. 10% 기준에서는 8/50, 19/100이며 20% 기준에서는 12/50, 34/100입니다. 학습 기준과 시험 결과가 다를 수 있고, 어느 기준도 검토 요청에 바로 쓰기에는 놓치는 코드가 많습니다.
+
+### 출처별 특징과 모델 비교
+
+`python -m pip install scikit-learn` 후 `python tools/compare_origin_models.py data/origin/features.csv`를 실행하면 `data/origin/model-comparison.json`과 같은 비교 결과를 볼 수 있습니다. 훈련 과제에 대해 5분할 그룹 교차검증을 실시하고, 학습 허용 오탐률 10%에서 모델과 특징 집합을 선택한 뒤 보류 시험 과제로 한 번 평가했습니다. 비교 대상은 로지스틱 회귀·랜덤 포레스트와 전체·스타일·크기 특징 조합입니다.
+
+선택된 **크기 특징(토큰 수, 코드 줄 수, 함수 수) + 로지스틱 회귀**는 그룹 교차검증에서 사람 오탐 5/50, AI 검출 40/100이었고, 보류 시험에서 사람 오탐 4/50, AI 검출 42/100이었습니다. 보류 시험의 출처별 결과는 Rosetta 사람 코드 오탐 3/25, CodeSearchNet 사람 코드 오탐 1/25, StarCoder2 검출 7/25, ChatGPT 12/25, DeepSeek 10/25, Qwen 13/25입니다.
+
+학습 과제의 짝 비교에서 AI 코드의 토큰 수 중앙 차이는 Rosetta에서 사람 코드보다 **+16**, HumanVsAICode에서 **−19.3**입니다. 출처마다 방향이 달라 코드 길이가 안정적인 작성 주체 신호라고 볼 수 없습니다. 이 비교는 공개 데이터의 기준선 실험이며 실제 검토 요청 API에 넣을 모델로 확정하지 않았습니다.
 
 ## 규칙
 

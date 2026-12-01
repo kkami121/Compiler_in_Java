@@ -192,8 +192,16 @@ public final class PythonLexer implements Lexer {
             char second = Character.toLowerCase(peek(1));
             if (peek() == '0' && (second == 'x' || second == 'o' || second == 'b')) {
                 advance(2);
-                while (isHexDigit(peek()) || peek() == '_') {
+                int digits = 0;
+                while (peek() == '_' || (second == 'x' ? isHexDigit(peek())
+                        : second == 'o' ? peek() >= '0' && peek() <= '7' : peek() == '0' || peek() == '1')) {
+                    if (peek() != '_') {
+                        digits++;
+                    }
                     advance();
+                }
+                if (digits == 0 || isDigit(peek())) {
+                    errorAtMark("Invalid base-prefixed integer literal");
                 }
                 emit(TokenKind.INTEGER_LITERAL);
                 return;

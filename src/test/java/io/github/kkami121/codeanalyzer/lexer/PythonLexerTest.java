@@ -97,6 +97,14 @@ class PythonLexerTest {
     }
 
     @Test
+    void basePrefixedNumbersRejectMissingOrWrongDigits() {
+        LexResult result = lexer.tokenize("0b102 0o78 0x 0x_ff 0b1");
+        assertEquals(3, result.errors().size());
+        assertTrue(describe(result).contains("INTEGER_LITERAL 0x_ff"));
+        assertTrue(describe(result).contains("INTEGER_LITERAL 0b1"));
+    }
+
+    @Test
     void operatorsKeywordsAndLiterals() {
         assertEquals(list("IDENTIFIER a", "OPERATOR **=", "INTEGER_LITERAL 2", "OPERATOR ;",
                 "OPERATOR (", "IDENTIFIER c", "OPERATOR :=", "INTEGER_LITERAL 4", "OPERATOR )",

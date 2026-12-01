@@ -251,7 +251,7 @@ final class RuleContext {
                     Node right = node.child(1);
                     boolean stringy = left.isStringLiteral() || right.isStringLiteral()
                             || isBuiltString(left, depth + 1) || isBuiltString(right, depth + 1);
-                    boolean dynamic = !(left.kind() == NodeKind.LITERAL && right.kind() == NodeKind.LITERAL);
+                    boolean dynamic = !(isFixedString(left, depth + 1) && isFixedString(right, depth + 1));
                     return stringy && dynamic;
                 }
                 return node.text().equals("%") && node.child(0).isStringLiteral();
@@ -274,6 +274,31 @@ final class RuleContext {
             default:
                 return false;
         }
+    }
+
+    private boolean isFixedString(Node node, int depth) {
+        if (node == null || depth > 4) {
+            return false;
+        }
+        if (node.kind() == NodeKind.LITERAL) {
+            return node.isStringLiteral() && !isFormattedString(node);
+        }
+        if (node.kind() == NodeKind.BINARY && node.text().equals("+")) {
+            return isFixedString(node.child(0), depth + 1) && isFixedString(node.child(1), depth + 1);
+        }
+        if (node.kind() == NodeKind.NAME) {
+            List<Node> values = valuesOf(node);
+            if (values.isEmpty()) {
+                return false;
+            }
+            for (Node value : values) {
+                if (value == node || !isFixedString(value, depth + 1)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     /** 문자열 리터럴(또는 리터럴만 담은 목록)이 아닌 값. */

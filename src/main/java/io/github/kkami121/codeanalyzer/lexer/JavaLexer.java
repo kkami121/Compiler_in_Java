@@ -88,19 +88,37 @@ public final class JavaLexer implements Lexer {
             boolean isFloat = false;
             if (peek() == '0' && (peek(1) == 'x' || peek(1) == 'X')) {
                 advance(2);
+                int digitsStart = pos;
                 skipDigits(true);
                 if (peek() == '.') {
                     advance();
                     skipDigits(true);
                     isFloat = true;
                 }
+                String digits = source.substring(digitsStart, pos);
+                if (!digits.matches(".*[0-9a-fA-F].*") || digits.endsWith("_") || digits.startsWith("_")) {
+                    errorAtMark("Invalid hexadecimal literal");
+                }
                 if (peek() == 'p' || peek() == 'P') {
                     exponent();
                     isFloat = true;
+                } else if (isFloat) {
+                    errorAtMark("Hexadecimal floating literal needs an exponent");
                 }
             } else if (peek() == '0' && (peek(1) == 'b' || peek(1) == 'B')) {
                 advance(2);
-                skipDigits(false);
+                int digitsStart = pos;
+                int digits = 0;
+                while (peek() == '0' || peek() == '1' || peek() == '_') {
+                    if (peek() != '_') {
+                        digits++;
+                    }
+                    advance();
+                }
+                if (digits == 0 || source.charAt(digitsStart) == '_' || source.charAt(pos - 1) == '_'
+                        || isDigit(peek())) {
+                    errorAtMark("Invalid binary literal");
+                }
             } else {
                 skipDigits(false);
                 if (peek() == '.' && startsFraction(peek(1))) {

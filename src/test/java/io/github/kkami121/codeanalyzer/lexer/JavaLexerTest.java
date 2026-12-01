@@ -24,6 +24,14 @@ class JavaLexerTest {
     }
 
     @Test
+    void basePrefixedNumbersRejectMalformedLiterals() {
+        LexResult result = lexer.tokenize("0x 0b2 0x_1 0x.8p3 0b101");
+        assertEquals(3, result.errors().size());
+        assertTrue(describe(result).contains("FLOAT_LITERAL 0x.8p3"));
+        assertTrue(describe(result).contains("INTEGER_LITERAL 0b101"));
+    }
+
+    @Test
     void operatorsUseLongestMatch() {
         assertEquals(list(
                 "IDENTIFIER a", "OPERATOR >>>=", "IDENTIFIER b", "OPERATOR ;",
