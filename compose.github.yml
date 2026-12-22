@@ -1,0 +1,15 @@
+# Opt-in overlay. Keep credentials and the PKCS#8 PEM outside the repository.
+services:
+  review-api:
+    environment:
+      REVIEW_GITHUB_ENABLED: "true"
+      REVIEW_GITHUB_APP_ID: ${REVIEW_GITHUB_APP_ID:?Set REVIEW_GITHUB_APP_ID}
+      REVIEW_GITHUB_WEBHOOK_SECRET: ${REVIEW_GITHUB_WEBHOOK_SECRET:?Set a dedicated webhook secret}
+      REVIEW_GITHUB_PRIVATE_KEY_FILE: /run/secrets/github-app.pem
+    secrets:
+      - source: github-app-key
+        target: github-app.pem
+
+secrets:
+  github-app-key:
+    file: ${REVIEW_GITHUB_PRIVATE_KEY_FILE:?Set an absolute path to a PKCS8 PEM}

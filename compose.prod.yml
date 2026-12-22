@@ -1,0 +1,43 @@
+# Apply after compose.review.yml. The DB and application share a private Compose network.
+services:
+  db:
+    restart: unless-stopped
+    cpus: "1.0"
+    mem_limit: 1g
+    pids_limit: 128
+    command: ["postgres", "-c", "log_statement=none", "-c", "log_min_error_statement=panic",
+              "-c", "log_parameter_max_length=0", "-c", "log_parameter_max_length_on_error=0"]
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+  review-api:
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    cpus: "2.0"
+    mem_limit: 2g
+    memswap_limit: 2g
+    pids_limit: 192
+    stop_grace_period: 45s
+    ulimits:
+      core: 0
+    environment:
+      REVIEW_METRICS_KEY_HASH: ${REVIEW_METRICS_KEY_HASH:?Set a separate metrics key hash}
+      REVIEW_DELETE_ON_CLAIM: ${REVIEW_DELETE_ON_CLAIM:-true}
+      REVIEW_WORKERS: "2"
+      LOGGING_CONFIG: classpath:logback-operations.xml
+      SPRING_MAIN_BANNER_MODE: "off"
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8081; printf 'GET /v1/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3; read -r proto status rest <&3; test \"$$status\" = 200"]
+      interval: 15s
+      timeout: 7s
+      retries: 3
+      start_period: 45s
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"

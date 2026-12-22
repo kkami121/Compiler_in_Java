@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <title>코드 리뷰 · Code Analyzer</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="app.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap top">
+  <div class="brand"><img src="mark.svg" alt="" width="34" height="36">Code Analyzer</div>
+  <nav>
+    <a href="#workspace" aria-current="page"><i data-icon="code"></i>코드 리뷰</a>
+    <button id="history"><i data-icon="history"></i>리뷰 기록</button>
+    <button id="rules"><i data-icon="book"></i>검사 규칙</button>
+  </nav>
+  <span id="health" role="status">연결 확인 중</span>
+  <button id="key"><i data-icon="key"></i><span>API 키</span></button>
+</div></header>
+<main class="wrap" id="workspace">
+  <div class="toolbar">
+    <h1>코드 리뷰</h1>
+    <button id="demo"><i data-icon="reset"></i>예제 불러오기</button>
+    <div class="actions">
+      <label class="toggle"><i data-icon="spark"></i>로컬 AI<input id="ai" type="checkbox" role="switch"></label>
+      <input type="file" id="picker" accept=".java,.py,.pyw" hidden>
+      <button id="open" class="outlined"><i data-icon="upload"></i>파일 열기</button>
+      <button id="run" class="primary"><i data-icon="play"></i>리뷰 실행</button>
+    </div>
+  </div>
+  <p class="note" id="aiNote" hidden>리뷰 실행 시 파일 전체를 신규 변경분으로 처리합니다. 분석 가능한 부분을 서버의 로컬 AI에도 보냅니다.</p>
+  <div class="split">
+    <section class="editor" aria-label="소스 코드">
+      <div class="filebar">
+        <div class="tab"><img src="python.svg" width="17" height="17" id="filetype" alt=""><span id="filename">snippet.py</span></div>
+        <button id="fresh" title="새 코드 작성" aria-label="새 코드 작성"><i data-icon="plus"></i></button>
+        <label class="language"><select id="language" aria-label="코드 언어"><option>Python</option><option>Java</option></select><i data-icon="down"></i></label>
+        <button id="copy" title="코드 복사" aria-label="코드 복사"><i data-icon="copy"></i></button>
+        <button id="expand" title="편집기 확대" aria-label="편집기 확대" aria-pressed="false"><i data-icon="expand"></i></button>
+      </div>
+      <div class="surface">
+        <div id="numbers" aria-hidden="true"></div>
+        <div class="viewport" aria-hidden="true"><pre id="paint"></pre></div>
+        <textarea id="source" aria-label="소스 코드 입력" wrap="off" placeholder="여기에 코드를 붙여 넣으세요." autocomplete="off" spellcheck="false" autocapitalize="off" translate="no"></textarea>
+      </div>
+      <div class="statusbar"><span id="sample">예제</span><span id="size"></span><span id="position"></span><span>UTF-8</span></div>
+    </section>
+    <section class="results" id="results" aria-label="리뷰 결과"></section>
+  </div>
+</main>
+<dialog id="access" aria-labelledby="accessTitle">
+  <div class="dialogHead"><h2 id="accessTitle">API 키 연결</h2><button data-close aria-label="닫기"><i data-icon="close"></i></button></div>
+  <form id="auth">
+    <p>리뷰를 실행하거나 기록과 검사 규칙을 보려면 API 키가 필요합니다. 새로고침하면 키가 사라집니다.</p>
+    <input id="token" type="password" placeholder="API 키 붙여넣기" aria-label="API 키" maxlength="512" autocomplete="off" required>
+    <p id="error" role="alert"></p>
+    <details><summary>로컬 API 키 복사 방법</summary>
+      <p>프로젝트 루트의 PowerShell에서 실행한 뒤 위에 붙여넣고 클립보드를 비우세요.</p>
+      <code>powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\review-local.ps1 CopyKey</code>
+    </details>
+    <div class="actions"><button type="button" class="outlined" id="logout" hidden>연결 해제</button><button class="primary">연결하기</button></div>
+  </form>
+</dialog>
+<dialog id="library" aria-labelledby="libTitle">
+  <div class="dialogHead"><h2 id="libTitle"></h2><button data-close aria-label="닫기"><i data-icon="close"></i></button></div>
+  <div id="content"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

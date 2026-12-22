@@ -5,3 +5,12 @@ target/
 *.iml
 __pycache__/
 /data/origin/
+/data/evaluation/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+/secrets/
+github.env
+local.env

@@ -38,6 +38,19 @@ class ReviewCliTest {
     }
 
     @Test
+    void sarifDistinguishesIncompleteFilesFromCleanFiles() throws IOException {
+        JsonNode files = mapper.readTree(SarifWriter.write(Arrays.asList(
+                CodeAnalyzer.analyze(new SourceFile("bad.py", "def broken(:\n")),
+                CodeAnalyzer.analyze(new SourceFile("clean.py", "print(1)\n")),
+                CodeAnalyzer.analyze(new SourceFile("other.ts", "let x = 1;")))))
+                .at("/runs/0/properties/analyzedFiles");
+        assertTrue(files.get(0).path("errors").asInt() > 0);
+        assertEquals(0, files.get(1).path("errors").asInt());
+        assertTrue(files.get(1).path("rulesApplied").asBoolean());
+        assertFalse(files.get(2).path("rulesApplied").asBoolean());
+    }
+
+    @Test
     void catalogCli() throws IOException {
         JsonNode rules = run(0, "rules", "--format", "json");
         assertEquals(29, rules.size());

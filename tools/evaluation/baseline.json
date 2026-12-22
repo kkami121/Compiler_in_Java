@@ -1,0 +1,472 @@
+{
+  "experiments": {
+    "controls": {
+      "alerts": {},
+      "files": 58,
+      "incomplete": 0,
+      "rules": {
+        "bind-all-interfaces": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "broad-exception": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "code-injection": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "command-injection": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "debug-mode-enabled": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "deep-nesting": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "duplicate-code": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "empty-catch": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "hardcoded-secret": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "high-complexity": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "insecure-deserialization": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "insecure-random": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "insecure-temp-file": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "long-function": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "missing-timeout": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "mutable-default-argument": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "none-comparison": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "placeholder-implementation": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "sql-injection": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "stack-trace-exposure": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "string-reference-comparison": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "tls-verification-disabled": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "todo-comment": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "too-many-parameters": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "unreachable-code": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "unused-import": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "weak-cipher": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "weak-hash": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        },
+        "xml-external-entities": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 1
+        }
+      }
+    },
+    "cpython": {
+      "alerts": {
+        "bind-all-interfaces": 22,
+        "broad-exception": 499,
+        "code-injection": 652,
+        "command-injection": 40,
+        "debug-mode-enabled": 2,
+        "deep-nesting": 272,
+        "duplicate-code": 1918,
+        "empty-catch": 1577,
+        "hardcoded-secret": 20,
+        "high-complexity": 385,
+        "insecure-deserialization": 363,
+        "insecure-random": 2,
+        "insecure-temp-file": 16,
+        "long-function": 574,
+        "mutable-default-argument": 134,
+        "none-comparison": 2,
+        "placeholder-implementation": 759,
+        "sql-injection": 11,
+        "tls-verification-disabled": 85,
+        "todo-comment": 639,
+        "too-many-parameters": 285,
+        "unreachable-code": 11,
+        "unused-import": 172,
+        "weak-hash": 15,
+        "xml-external-entities": 87
+      },
+      "files": 1869,
+      "incomplete": 1,
+      "rules": {}
+    },
+    "java": {
+      "alerts": {},
+      "files": 1730,
+      "incomplete": 0,
+      "rules": {
+        "command-injection": {
+          "fn": 126,
+          "fp": 0,
+          "tn": 125,
+          "tp": 0
+        },
+        "insecure-random": {
+          "fn": 218,
+          "fp": 0,
+          "tn": 275,
+          "tp": 0
+        },
+        "sql-injection": {
+          "fn": 11,
+          "fp": 227,
+          "tn": 5,
+          "tp": 261
+        },
+        "weak-cipher": {
+          "fn": 33,
+          "fp": 0,
+          "tn": 116,
+          "tp": 97
+        },
+        "weak-hash": {
+          "fn": 40,
+          "fp": 0,
+          "tn": 107,
+          "tp": 89
+        }
+      }
+    },
+    "jdk": {
+      "alerts": {
+        "broad-exception": 491,
+        "code-injection": 4,
+        "deep-nesting": 1666,
+        "duplicate-code": 4973,
+        "empty-catch": 2246,
+        "high-complexity": 3047,
+        "insecure-deserialization": 13,
+        "insecure-random": 2,
+        "long-function": 2610,
+        "placeholder-implementation": 88,
+        "sql-injection": 1,
+        "stack-trace-exposure": 651,
+        "string-reference-comparison": 399,
+        "tls-verification-disabled": 1,
+        "todo-comment": 1621,
+        "too-many-parameters": 1980,
+        "unused-import": 1644,
+        "weak-cipher": 10,
+        "weak-hash": 55,
+        "xml-external-entities": 5
+      },
+      "files": 13790,
+      "incomplete": 2,
+      "rules": {}
+    },
+    "juliet": {
+      "alerts": {},
+      "files": 228,
+      "incomplete": 0,
+      "rules": {
+        "broad-exception": {
+          "fn": 1,
+          "fp": 0,
+          "tn": 2,
+          "tp": 1
+        },
+        "command-injection": {
+          "fn": 0,
+          "fp": 12,
+          "tn": 0,
+          "tp": 12
+        },
+        "empty-catch": {
+          "fn": 1,
+          "fp": 0,
+          "tn": 2,
+          "tp": 1
+        },
+        "sql-injection": {
+          "fn": 0,
+          "fp": 12,
+          "tn": 108,
+          "tp": 60
+        },
+        "stack-trace-exposure": {
+          "fn": 1,
+          "fp": 0,
+          "tn": 2,
+          "tp": 1
+        },
+        "string-reference-comparison": {
+          "fn": 1,
+          "fp": 0,
+          "tn": 1,
+          "tp": 0
+        },
+        "weak-cipher": {
+          "fn": 0,
+          "fp": 2,
+          "tn": 0,
+          "tp": 2
+        },
+        "weak-hash": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 3,
+          "tp": 3
+        }
+      }
+    },
+    "python": {
+      "alerts": {},
+      "files": 595,
+      "incomplete": 0,
+      "rules": {
+        "command-injection": {
+          "fn": 6,
+          "fp": 7,
+          "tn": 0,
+          "tp": 7
+        },
+        "insecure-deserialization": {
+          "fn": 0,
+          "fp": 12,
+          "tn": 24,
+          "tp": 18
+        },
+        "insecure-random": {
+          "fn": 99,
+          "fp": 0,
+          "tn": 227,
+          "tp": 0
+        },
+        "sql-injection": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 11,
+          "tp": 5
+        },
+        "weak-hash": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 80,
+          "tp": 71
+        },
+        "xml-external-entities": {
+          "fn": 0,
+          "fp": 20,
+          "tn": 0,
+          "tp": 8
+        }
+      }
+    }
+  },
+  "models": {
+    "metrics": {
+      "qwen2.5-coder:0.5b/review-v1": {
+        "calls": 12,
+        "cost_micros": 0,
+        "detected": 0,
+        "estimated": 0,
+        "false_alarms": 0,
+        "id": "4ff64a7f502a",
+        "incomplete": 0,
+        "median_ms": 262.0,
+        "negatives": 6,
+        "p95_ms": 381,
+        "positives": 6,
+        "tokens": 3802
+      },
+      "qwen2.5-coder:0.5b/review-v2-eval": {
+        "calls": 12,
+        "cost_micros": 0,
+        "detected": 0,
+        "estimated": 0,
+        "false_alarms": 0,
+        "id": "4ff64a7f502a",
+        "incomplete": 0,
+        "median_ms": 434.5,
+        "negatives": 6,
+        "p95_ms": 3052,
+        "positives": 6,
+        "tokens": 4463
+      },
+      "qwen2.5-coder:1.5b/review-v1": {
+        "calls": 12,
+        "cost_micros": 0,
+        "detected": 5,
+        "estimated": 0,
+        "false_alarms": 6,
+        "id": "d7372fd82851",
+        "incomplete": 0,
+        "median_ms": 5354.0,
+        "negatives": 6,
+        "p95_ms": 6403,
+        "positives": 6,
+        "tokens": 5799
+      },
+      "qwen2.5-coder:1.5b/review-v2-eval": {
+        "calls": 13,
+        "cost_micros": 0,
+        "detected": 5,
+        "estimated": 0,
+        "false_alarms": 6,
+        "id": "d7372fd82851",
+        "incomplete": 0,
+        "median_ms": 4857.5,
+        "negatives": 6,
+        "p95_ms": 21692,
+        "positives": 6,
+        "tokens": 7158
+      }
+    },
+    "suite": "7c4cec827b59ca2bd792586fa91cc33ad28cc3555a4f3278ac6d5c6170c52b51"
+  },
+  "rules": {
+    "bind-all-interfaces": "CWE-1327",
+    "broad-exception": "CWE-396",
+    "code-injection": "CWE-95",
+    "command-injection": "CWE-78",
+    "debug-mode-enabled": "CWE-489",
+    "deep-nesting": null,
+    "duplicate-code": null,
+    "empty-catch": "CWE-390",
+    "hardcoded-secret": "CWE-798",
+    "high-complexity": null,
+    "insecure-deserialization": "CWE-502",
+    "insecure-random": "CWE-330",
+    "insecure-temp-file": "CWE-377",
+    "long-function": null,
+    "missing-timeout": "CWE-400",
+    "mutable-default-argument": null,
+    "none-comparison": null,
+    "placeholder-implementation": null,
+    "sql-injection": "CWE-89",
+    "stack-trace-exposure": "CWE-209",
+    "string-reference-comparison": "CWE-597",
+    "tls-verification-disabled": "CWE-295",
+    "todo-comment": null,
+    "too-many-parameters": null,
+    "unreachable-code": "CWE-561",
+    "unused-import": null,
+    "weak-cipher": "CWE-327",
+    "weak-hash": "CWE-328",
+    "xml-external-entities": "CWE-611"
+  },
+  "sources": "19493445a9718fa38a0505232214698b3411d003fd2d8eff8463ce6a142afe27"
+}

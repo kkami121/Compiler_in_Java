@@ -1,0 +1,404 @@
+openapi: 3.1.0
+info:
+  title: Code Analyzer Review API
+  version: 1.0.0
+  description: Static reviews of complete files, optionally filtered by changed lines. No source execution.
+servers:
+  - url: /
+security:
+  - ApiKey: []
+paths:
+  /github/webhook:
+    post:
+      operationId: receiveGithubAppEvent
+      description: Optional GitHub App endpoint. Verify HMAC-SHA256 over the exact request bytes before parsing. Disabled by default.
+      security:
+        - GithubSignature: []
+      parameters:
+        - name: X-GitHub-Event
+          in: header
+          required: true
+          schema: { type: string, examples: [pull_request, installation, ping] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '202': { description: New PR review queued }
+        '204': { description: "Installation handled, ignored event or duplicate PR" }
+        '400': { description: Invalid event body }
+        '401': { description: Missing or invalid webhook signature }
+        '413': { description: Payload exceeds 2 MiB }
+  /v1/metrics:
+    get:
+      operationId: operationalMetrics
+      description: Aggregate values only. Requires a dedicated metrics key in X-API-Key. Rates are fractions.
+      responses:
+        '200':
+          description: HTTP totals since startup, review outcomes in the last hour and current UTC monthly LLM usage including reservations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [httpSinceStart, reviewsLastHour, llmMonth]
+                properties:
+                  httpSinceStart: { type: object, description: "requests, clientErrors, serverErrors, failureRate (5xx), meanMs" }
+                  reviewsLastHour: { type: object, description: "finished, failed, timedOut, failureRate, meanMs including queue" }
+                  llmMonth: { type: object, description: "monthStartUtc, tokens, costMicrosUsd" }
+        '401': { description: Missing or invalid metrics key }
+        '404': { description: Metrics disabled }
+        '429': { description: Request limit reached }
+  /v1/health:
+    get:
+      operationId: health
+      security: []
+      responses:
+        '200':
+          description: Service and database available
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { const: ok }
+        '503': { $ref: '#/components/responses/Error' }
+  /v1/rules:
+    get:
+      operationId: listRules
+      responses:
+        '200':
+          description: Rule catalog
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Rule' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /v1/example:
+    get:
+      operationId: getExample
+      security: []
+      responses:
+        '200':
+          description: Fixed public Python example with rule results, never stored in history
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [file, result]
+                properties:
+                  file:
+                    type: object
+                    required: [path, content]
+                    properties:
+                      path: { type: string }
+                      content: { type: string }
+                  result:
+                    type: object
+                    required: [summary, files, findings]
+                    properties:
+                      summary: { $ref: '#/components/schemas/Review/properties/summary' }
+                      files: { $ref: '#/components/schemas/Review/properties/files' }
+                      findings: { $ref: '#/components/schemas/Review/properties/findings' }
+  /v1/reviews:
+    get:
+      operationId: listReviews
+      responses:
+        '200':
+          description: Latest retained jobs for the authenticated key, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 50
+                items:
+                  type: object
+                  required: [id, createdAt, status]
+                  properties:
+                    id: { type: string, format: uuid }
+                    createdAt: { type: string, format: date-time }
+                    status: { $ref: '#/components/schemas/Review/properties/status' }
+                    repository: { type: [string, 'null'] }
+                    path: { type: [string, 'null'], description: First file path when available }
+                    fileCount: { type: [integer, 'null'] }
+                    llm: { enum: [local, cloud, null] }
+                    summary:
+                      oneOf:
+                        - { $ref: '#/components/schemas/Review/properties/summary' }
+                        - { type: 'null' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: submitReview
+      description: >
+        Four concurrent HTTP submissions per instance. Excess submissions return 503 SUBMISSION_BUSY.
+        Oversized requests or excessive JSON structure return 413. Java and Python source nesting
+        above 128 levels returns 413 SOURCE_TOO_DEEP or fails a queued job with that error.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewInput' }
+            example:
+              files:
+                - path: app.py
+                  content: "eval(x)\n"
+                  patch: "@@ -1 +1 @@\n-print(x)\n+eval(x)\n"
+              options: { scope: changed, llm: 'off', failOn: high }
+      responses:
+        '200':
+          description: Synchronous review completed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Review' }
+        '202':
+          description: Accepted into the database queue. All LLM requests use this path. Poll using the returned id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { const: queued }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+        '504': { $ref: '#/components/responses/Error' }
+  /v1/reviews/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getReview
+      responses:
+        '200':
+          description: Job details. Completed jobs include summary, files and findings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Review' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /v1/reviews/{id}/sarif:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getSarif
+      responses:
+        '200':
+          description: SARIF 2.1.0 rule findings
+          content:
+            application/sarif+json:
+              schema:
+                type: object
+                required: [version, runs]
+                properties:
+                  version: { const: 2.1.0 }
+                  runs: { type: array, items: { type: object } }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+webhooks:
+  reviewFinished:
+    post:
+      operationId: receiveReviewEvent
+      security: []
+      description: Sent to the operator-configured endpoint only. Verify the HMAC on the original bytes.
+      parameters:
+        - name: X-Review-Signature
+          in: header
+          required: true
+          schema: { type: string, pattern: '^sha256=[a-f0-9]{64}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, status, timestamp]
+              properties:
+                id: { type: string, format: uuid }
+                status: { enum: [completed, timed_out, failed] }
+                timestamp: { type: integer, description: Unix seconds }
+      responses:
+        '2XX': { description: Notification received }
+components:
+  securitySchemes:
+    GithubSignature:
+      type: apiKey
+      in: header
+      name: X-Hub-Signature-256
+      description: GitHub webhook signature, sha256= followed by the hexadecimal HMAC.
+    ApiKey:
+      type: apiKey
+      name: X-API-Key
+      in: header
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Error:
+      description: Invalid request, unauthorized, unavailable review, limit exceeded or processing failure
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: string
+                examples: [INVALID_PATCH, PATCH_MISMATCH, UNAUTHORIZED, REVIEW_NOT_FOUND, RESULT_UNAVAILABLE,
+                           FILE_TOO_LARGE, TOO_MANY_FILES, BODY_TOO_LARGE, RESULT_TOO_LARGE, CLOUD_FORBIDDEN,
+                           LOCAL_NOT_CONFIGURED, CLOUD_NOT_CONFIGURED,
+                           RATE_LIMITED, WORKER_FAILED, SERVICE_UNAVAILABLE, ANALYSIS_TIMEOUT]
+  schemas:
+    Severity: { type: string, enum: [INFO, LOW, MEDIUM, HIGH, CRITICAL] }
+    Threshold: { type: string, pattern: '^[Ii][Nn][Ff][Oo]$|^[Ll][Oo][Ww]$|^[Mm][Ee][Dd][Ii][Uu][Mm]$|^[Hh][Ii][Gg][Hh]$|^[Cc][Rr][Ii][Tt][Ii][Cc][Aa][Ll]$' }
+    Commit: { type: string, pattern: '^[0-9a-fA-F]{7,64}$' }
+    ReviewInput:
+      type: object
+      additionalProperties: false
+      required: [files]
+      properties:
+        repository: { type: string, pattern: '^[a-zA-Z0-9_.-]{1,100}/[a-zA-Z0-9_.-]{1,100}$' }
+        base: { $ref: '#/components/schemas/Commit' }
+        head: { $ref: '#/components/schemas/Commit' }
+        files:
+          type: array
+          minItems: 1
+          description: Default maximum 50 files, 1 MiB per file and 4 MiB per request including patches.
+          items:
+            type: object
+            additionalProperties: false
+            required: [path, content]
+            properties:
+              path: { type: string, minLength: 1, maxLength: 1024, description: Unique repository-relative path with forward slashes }
+              content: { type: string, description: Full UTF-8 source at head }
+              patch: { type: string, description: Single-file unified diff or hunks starting with @@ }
+        options:
+          type: object
+          additionalProperties: false
+          properties:
+            scope: { enum: [changed, full], default: full }
+            llm: { enum: ['off', local, cloud], default: 'off', description: LLM reviews require a patch even in full scope. Cloud access requires an allowlisted API key. }
+            failOn:
+              $ref: '#/components/schemas/Threshold'
+              description: Overrides config.failOn. Falls back to high.
+            config:
+              type: object
+              additionalProperties: false
+              properties:
+                rules:
+                  type: object
+                  additionalProperties:
+                    oneOf:
+                      - type: boolean
+                      - $ref: '#/components/schemas/Threshold'
+                exclude: { type: array, items: { type: string, minLength: 1 } }
+                failOn: { $ref: '#/components/schemas/Threshold' }
+    Review:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string, format: uuid }
+        status: { enum: [queued, running, completed, timed_out, failed] }
+        repository: { type: [string, 'null'] }
+        base: { type: [string, 'null'] }
+        head: { type: [string, 'null'] }
+        error: { type: [string, 'null'] }
+        llm:
+          type: object
+          description: Present after an optional LLM review. Independent of rule completeness.
+          properties:
+            mode: { enum: [local, cloud] }
+            model: { type: string }
+            promptVersion: { type: string }
+            status: { enum: [completed, partial, skipped] }
+            reason: { type: [string, 'null'] }
+            masked: { type: boolean }
+            calls: { type: integer }
+            cacheHits: { type: integer }
+            processedHunks: { type: integer }
+            skippedHunks: { type: integer }
+            rejected: { type: integer }
+            merged: { type: integer }
+            added: { type: integer }
+            inputTokens: { type: integer }
+            outputTokens: { type: integer }
+            costMicrosUsd: { type: integer }
+            estimatedUsage: { type: boolean }
+        summary:
+          type: object
+          required: [severityCounts, analyzedFiles, complete, passed, failOn]
+          properties:
+            llmSeverityCounts:
+              type: object
+              additionalProperties: { type: integer, minimum: 0 }
+            severityCounts:
+              type: object
+              required: [INFO, LOW, MEDIUM, HIGH, CRITICAL]
+              additionalProperties: { type: integer, minimum: 0 }
+            analyzedFiles: { type: integer }
+            complete: { type: boolean, description: At least one file analyzed and no unsupported files, missing patches or parse errors outside exclusions. }
+            passed: { type: boolean, description: At least one file analyzed and no selected finding at or above failOn. Also check complete. }
+            failOn: { $ref: '#/components/schemas/Severity' }
+        files:
+          type: array
+          items:
+            type: object
+            required: [path, rulesApplied]
+            properties:
+              path: { type: string }
+              rulesApplied: { type: boolean }
+              errors: { type: integer, minimum: 0 }
+              reason: { enum: [unsupported, excluded, missing_patch] }
+        findings:
+          type: array
+          items: { $ref: '#/components/schemas/Finding' }
+    Finding:
+      type: object
+      required: [source, ruleId, category, severity, cwe, path, line, column, endLine, endColumn, message, remediation, fingerprint]
+      properties:
+        source: { enum: [rule, llm] }
+        ruleId: { type: string }
+        category: { enum: [QUALITY, SECURITY, bug, security, performance, maintainability] }
+        severity: { $ref: '#/components/schemas/Severity' }
+        cwe: { type: [string, 'null'] }
+        path: { type: string }
+        line: { type: integer, minimum: 1 }
+        column: { type: [integer, 'null'], minimum: 1 }
+        endLine: { type: integer, minimum: 1 }
+        endColumn: { type: [integer, 'null'], minimum: 1, description: Inclusive end column. Null for LLM results. }
+        message: { type: string }
+        remediation: { type: [string, 'null'] }
+        fingerprint: { type: string }
+        confidence: { type: number, minimum: 0, maximum: 1, description: Only present for LLM output }
+    Rule:
+      type: object
+      required: [id, name, category, defaultSeverity, cwe, description, remediation, badExample, goodExample]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        category: { enum: [QUALITY, SECURITY] }
+        defaultSeverity: { $ref: '#/components/schemas/Severity' }
+        cwe: { type: [string, 'null'] }
+        description: { type: string }
+        remediation: { type: string }
+        badExample: { type: string }
+        goodExample: { type: string }

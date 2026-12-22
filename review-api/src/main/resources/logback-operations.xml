@@ -1,0 +1,11 @@
+<configuration>
+    <!-- Never render the message, arguments, MDC or throwable. These may contain untrusted input. -->
+    <appender name="OPERATIONS" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%date{ISO8601,UTC} %level %logger{64}%nopex%n</pattern>
+        </encoder>
+    </appender>
+    <root level="WARN">
+        <appender-ref ref="OPERATIONS"/>
+    </root>
+</configuration>

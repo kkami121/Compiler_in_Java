@@ -1,0 +1,13 @@
+**
+!pom.xml
+!src/
+!src/**
+!review-api/
+!review-api/pom.xml
+!review-api/src/
+!review-api/src/main/
+!review-api/src/main/**
+**/*.pem
+**/*.key
+**/*.env
+**/.env*

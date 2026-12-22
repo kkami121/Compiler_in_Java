@@ -52,8 +52,14 @@ public final class SarifWriter {
         driver.put("rules", rules);
 
         List<Object> results = new ArrayList<>();
+        List<Object> files = new ArrayList<>();
         for (AnalysisReport report : reports) {
             String uri = uri(report.sourceName());
+            Map<String, Object> file = new LinkedHashMap<>();
+            file.put("uri", uri);
+            file.put("rulesApplied", report.rulesApplied());
+            file.put("errors", report.parseErrors().size() + report.metrics().lexErrorCount());
+            files.add(file);
             for (Finding f : report.findings()) {
                 results.add(result(uri, f));
             }
@@ -61,6 +67,7 @@ public final class SarifWriter {
         Map<String, Object> run = new LinkedHashMap<>();
         run.put("tool", field("driver", driver));
         run.put("columnKind", "utf16CodeUnits");
+        run.put("properties", field("analyzedFiles", files));
         run.put("results", results);
         Map<String, Object> log = new LinkedHashMap<>();
         log.put("$schema", SCHEMA);

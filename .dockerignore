@@ -1,4 +1,14 @@
 target/
+review-api/target/
+.env
+.env.*
+*.pem
+*.key
+secrets/
+github.env
+local.env
+data/origin/
+data/evaluation/
 .git/
 .vscode/
 .idea/

@@ -1,0 +1,66 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: reviews
+      POSTGRES_USER: review
+      POSTGRES_PASSWORD: ${REVIEW_DB_PASSWORD:?Set REVIEW_DB_PASSWORD}
+    volumes:
+      - reviews:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "review", "-d", "reviews"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  review-api:
+    build:
+      context: .
+      dockerfile: review-api/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${REVIEW_PORT:-8081}:8081"
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      REVIEW_DB_URL: jdbc:postgresql://db:5432/reviews
+      REVIEW_DB_PASSWORD: ${REVIEW_DB_PASSWORD:?Set REVIEW_DB_PASSWORD}
+      REVIEW_KEY_HASHES: ${REVIEW_KEY_HASHES:?Set REVIEW_KEY_HASHES}
+      REVIEW_QUEUE_KEY: ${REVIEW_QUEUE_KEY:?Set REVIEW_QUEUE_KEY}
+      REVIEW_WEBHOOK_URL: ${REVIEW_WEBHOOK_URL:-}
+      REVIEW_WEBHOOK_SECRET: ${REVIEW_WEBHOOK_SECRET:-}
+      REVIEW_REQUESTS_PER_MINUTE: ${REVIEW_REQUESTS_PER_MINUTE:-120}
+      REVIEW_QUEUE_TTL_SECONDS: ${REVIEW_QUEUE_TTL_SECONDS:-300}
+      REVIEW_RETENTION_HOURS: ${REVIEW_RETENTION_HOURS:-168}
+      REVIEW_DELETE_ON_CLAIM: ${REVIEW_DELETE_ON_CLAIM:-false}
+      REVIEW_METRICS_KEY_HASH: ${REVIEW_METRICS_KEY_HASH:-}
+      REVIEW_WORKERS: ${REVIEW_WORKERS:-2}
+      REVIEW_TIMEOUT_MS: ${REVIEW_TIMEOUT_MS:-15000}
+      REVIEW_MAX_FILES: ${REVIEW_MAX_FILES:-50}
+      REVIEW_MAX_FILE_BYTES: ${REVIEW_MAX_FILE_BYTES:-1048576}
+      REVIEW_MAX_BODY_BYTES: ${REVIEW_MAX_BODY_BYTES:-4194304}
+      REVIEW_SYNC_FILES: ${REVIEW_SYNC_FILES:-5}
+      REVIEW_SYNC_BYTES: ${REVIEW_SYNC_BYTES:-131072}
+      REVIEW_LLM_LOCAL_URL: "${REVIEW_LLM_LOCAL_URL:-}"
+      REVIEW_LLM_LOCAL_MODEL: "${REVIEW_LLM_LOCAL_MODEL:-qwen2.5-coder:1.5b}"
+      REVIEW_LLM_CLOUD_MODEL: "${REVIEW_LLM_CLOUD_MODEL:-}"
+      REVIEW_LLM_CLOUD_TOKEN: "${REVIEW_LLM_CLOUD_TOKEN:-}"
+      REVIEW_LLM_CLOUD_KEYS: "${REVIEW_LLM_CLOUD_KEYS:-}"
+      REVIEW_LLM_CONFIDENCE: "${REVIEW_LLM_CONFIDENCE:-0.7}"
+      REVIEW_LLM_BLOCK: "${REVIEW_LLM_BLOCK:-false}"
+      REVIEW_LLM_CONTEXT_LINES: "${REVIEW_LLM_CONTEXT_LINES:-3}"
+      REVIEW_LLM_MAX_TOKENS: "${REVIEW_LLM_MAX_TOKENS:-4096}"
+      REVIEW_LLM_MAX_CALLS: "${REVIEW_LLM_MAX_CALLS:-6}"
+      REVIEW_LLM_TIMEOUT_SECONDS: "${REVIEW_LLM_TIMEOUT_SECONDS:-120}"
+      REVIEW_LLM_CACHE_MINUTES: "${REVIEW_LLM_CACHE_MINUTES:-30}"
+      REVIEW_LLM_MONTHLY_TOKENS: "${REVIEW_LLM_MONTHLY_TOKENS:-1000000}"
+      REVIEW_LLM_MONTHLY_MICROS: "${REVIEW_LLM_MONTHLY_MICROS:-0}"
+      REVIEW_LLM_INPUT_MICROS: "${REVIEW_LLM_INPUT_MICROS:-0}"
+      REVIEW_LLM_OUTPUT_MICROS: "${REVIEW_LLM_OUTPUT_MICROS:-0}"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  reviews:

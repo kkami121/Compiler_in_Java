@@ -1,0 +1,51 @@
+name: Code Analyzer PR review
+description: Review changed Java and Python lines with the Docker CLI or review API
+inputs:
+  mode:
+    description: local or api
+    default: local
+  api-url:
+    description: Review service origin without /v1 (API mode only)
+    default: ''
+  api-key:
+    description: Review service key from secrets
+    default: ''
+  github-token:
+    description: GitHub Actions token for the current job
+    default: ${{ github.token }}
+  fail-on:
+    description: low, medium, high or critical. Defaults to the base config or high.
+    default: ''
+  max-comments:
+    description: Maximum number of new inline comments per run (0 to 50)
+    default: '20'
+  phase:
+    description: all, analyze, comments or sarif. Split jobs use the latter three.
+    default: all
+outputs:
+  directory:
+    description: Artifact directory
+    value: ${{ steps.review.outputs.directory }}
+  failed:
+    description: Whether the configured threshold was reached
+    value: ${{ steps.review.outputs.failed }}
+  publish:
+    description: False for forks and Dependabot
+    value: ${{ steps.review.outputs.publish }}
+  scannable:
+    description: True if at least one file was analyzed
+    value: ${{ steps.review.outputs.scannable }}
+runs:
+  using: composite
+  steps:
+    - id: review
+      shell: bash
+      env:
+        REVIEW_PHASE: ${{ inputs.phase }}
+        REVIEW_MODE: ${{ inputs.mode }}
+        REVIEW_API_URL: ${{ inputs.api-url }}
+        REVIEW_API_KEY: ${{ inputs.api-key }}
+        REVIEW_GITHUB_TOKEN: ${{ inputs.github-token }}
+        REVIEW_FAIL_ON: ${{ inputs.fail-on }}
+        REVIEW_COMMENT_LIMIT: ${{ inputs.max-comments }}
+      run: python3 -E -s "$GITHUB_ACTION_PATH/tools/pr_review/main.py"
