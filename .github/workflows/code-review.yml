@@ -33,7 +33,7 @@ jobs:
           api-url: ${{ vars.CODE_ANALYZER_URL }}
           api-key: ${{ github.event.pull_request.head.repo.id == github.event.pull_request.base.repo.id && github.event.pull_request.user.login != 'dependabot[bot]' && vars.CODE_ANALYZER_MODE == 'api' && secrets.CODE_ANALYZER_KEY || '' }}
           fail-on: ${{ vars.CODE_ANALYZER_FAIL_ON }}
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: code-analyzer-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.review.outputs.directory }}
