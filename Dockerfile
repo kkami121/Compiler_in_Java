@@ -7,7 +7,7 @@
 # 호스트에 설치된 JDK/Maven 버전과 상관없이 같은 도구로 빌드·테스트·실행한다.
 
 # ---- 1단계: 빌드와 테스트 (JDK 17 + Maven, 버전 고정)
-FROM maven:3.9.9-eclipse-temurin-17 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /src
 COPY pom.xml .
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q dependency:go-offline
