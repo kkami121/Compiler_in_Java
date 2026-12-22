@@ -8,7 +8,7 @@ COPY review-api/pom.xml review-api/pom.xml
 COPY review-api/src/main review-api/src/main
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q -f review-api/pom.xml -Dmaven.test.skip=true package
 
-FROM eclipse-temurin:17-jre-noble
+FROM eclipse-temurin:24-jre-noble
 WORKDIR /app
 COPY --from=build /build/review-api/target/review-api.jar /app/review-api.jar
 USER 10001:10001
