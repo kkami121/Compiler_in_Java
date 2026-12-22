@@ -18,7 +18,7 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B -q verify \
        -exec cp {} /code-analyzer.jar \;
 
 # ---- 2단계: 실행 (JRE만, root가 아닌 사용자)
-FROM eclipse-temurin:17.0.13_11-jre-noble
+FROM eclipse-temurin:24.0.2_12-jre-noble
 LABEL org.opencontainers.image.title="code-analyzer" \
       org.opencontainers.image.description="Java/Python source analysis: tokens, metrics, quality and security findings, clone detection" \
       org.opencontainers.image.source="https://github.com/kkami121/Compiler_in_Java" \
