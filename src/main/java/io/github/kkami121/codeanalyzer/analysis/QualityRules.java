@@ -62,8 +62,8 @@ final class QualityRules {
             boolean explained = ctx.hasCommentBetween(node.line(), node.endLine());
             // 특정 예외만 무시하는 것(except ImportError: pass)은 흔한 의도적 패턴이라 LOW
             boolean broad = isBroadCatch(node);
-            ctx.report("empty-catch", Category.QUALITY, broad && !explained ? Severity.MEDIUM : Severity.LOW,
-                    "CWE-390", node, "Exception is caught and silently ignored"
+            ctx.report(Rule.EMPTY_CATCH, broad && !explained ? Severity.MEDIUM : Severity.LOW,
+                    node, "Exception is caught and silently ignored"
                             + (explained ? " (a comment explains it)" : "")
                             + "; failures become invisible. Handle, log, or re-raise it.");
         }
@@ -106,14 +106,14 @@ final class QualityRules {
             Node type = node.firstChild() == node.lastChild() ? null : node.firstChild();
             if (ctx.language == Language.PYTHON) {
                 if (type == null) {
-                    ctx.report("broad-exception", Category.QUALITY, Severity.MEDIUM, "CWE-396", node,
+                    ctx.report(Rule.BROAD_EXCEPTION, Severity.MEDIUM, node,
                             "Bare 'except:' also catches KeyboardInterrupt and SystemExit; catch specific exceptions.");
                 } else if (type.is(NodeKind.NAME, "BaseException")) {
-                    ctx.report("broad-exception", Category.QUALITY, Severity.MEDIUM, "CWE-396", node,
+                    ctx.report(Rule.BROAD_EXCEPTION, Severity.MEDIUM, node,
                             "Catching BaseException also catches KeyboardInterrupt and SystemExit.");
                 }
             } else if (type != null && (type.text().equals("Throwable") || type.text().equals("java.lang.Throwable"))) {
-                ctx.report("broad-exception", Category.QUALITY, Severity.MEDIUM, "CWE-396", node,
+                ctx.report(Rule.BROAD_EXCEPTION, Severity.MEDIUM, node,
                         "Catching Throwable also catches Errors such as OutOfMemoryError; catch specific exceptions.");
             }
         }
@@ -123,19 +123,19 @@ final class QualityRules {
     static void functionSize(RuleContext ctx) {
         for (FunctionMetrics f : ctx.metrics.functions()) {
             if (f.lineCount() > LONG_FUNCTION_LINES) {
-                ctx.report("long-function", Category.QUALITY,
-                        f.lineCount() > VERY_LONG_FUNCTION_LINES ? Severity.MEDIUM : Severity.LOW, null,
-                        f.startLine(), 1, "Function '" + f.name() + "' is " + f.lineCount()
+                ctx.report(Rule.LONG_FUNCTION,
+                        f.lineCount() > VERY_LONG_FUNCTION_LINES ? Severity.MEDIUM : Severity.LOW,
+                        f.startLine(), 1, f.endLine(), f.endColumn(), "Function '" + f.name() + "' is " + f.lineCount()
                                 + " lines long; consider splitting it (limit " + LONG_FUNCTION_LINES + ").");
             }
             if (f.cyclomaticComplexity() > COMPLEX_FUNCTION) {
-                ctx.report("high-complexity", Category.QUALITY,
-                        f.cyclomaticComplexity() > VERY_COMPLEX_FUNCTION ? Severity.HIGH : Severity.MEDIUM, null,
-                        f.startLine(), 1, "Function '" + f.name() + "' has cyclomatic complexity "
+                ctx.report(Rule.HIGH_COMPLEXITY,
+                        f.cyclomaticComplexity() > VERY_COMPLEX_FUNCTION ? Severity.HIGH : Severity.MEDIUM,
+                        f.startLine(), 1, f.endLine(), f.endColumn(), "Function '" + f.name() + "' has cyclomatic complexity "
                                 + f.cyclomaticComplexity() + " (limit " + COMPLEX_FUNCTION + "); it is hard to test fully.");
             }
             if (f.maxNestingDepth() > MAX_NESTING) {
-                ctx.report("deep-nesting", Category.QUALITY, Severity.MEDIUM, null, f.startLine(), 1,
+                ctx.report(Rule.DEEP_NESTING, Severity.MEDIUM, f.startLine(), 1, f.endLine(), f.endColumn(),
                         "Function '" + f.name() + "' nests blocks " + f.maxNestingDepth()
                                 + " levels deep (limit " + MAX_NESTING + "); use early returns or extract helpers.");
             }
@@ -154,7 +154,7 @@ final class QualityRules {
                 }
             }
             if (count > MAX_PARAMETERS) {
-                ctx.report("too-many-parameters", Category.QUALITY, Severity.LOW, null, function,
+                ctx.report(Rule.TOO_MANY_PARAMETERS, Severity.LOW, function,
                         "Function '" + function.text() + "' takes " + count + " parameters (limit "
                                 + MAX_PARAMETERS + "); group related values into an object.");
             }
@@ -182,7 +182,7 @@ final class QualityRules {
                         || "collections.defaultdict".equals(name) || "collections.OrderedDict".equals(name);
             }
             if (mutable) {
-                ctx.report("mutable-default-argument", Category.QUALITY, Severity.MEDIUM, null, param,
+                ctx.report(Rule.MUTABLE_DEFAULT_ARGUMENT, Severity.MEDIUM, param,
                         "Parameter '" + param.text() + "' has a mutable default value that is shared between calls; "
                                 + "use None and create it inside the function.");
             }
@@ -204,7 +204,7 @@ final class QualityRules {
                         || mentionedInComments(ctx, name)) {
                     continue;
                 }
-                ctx.report("unused-import", Category.QUALITY, Severity.LOW, null, alias,
+                ctx.report(Rule.UNUSED_IMPORT, Severity.LOW, alias,
                         "Import '" + name + "' is never used.");
             }
         }
@@ -254,7 +254,7 @@ final class QualityRules {
                             || next.kind() == NodeKind.FUNCTION || isYield(next)) {
                         continue; // 'return' 뒤의 'yield'는 제너레이터로 만드는 관용구
                     }
-                    ctx.report("unreachable-code", Category.QUALITY, Severity.MEDIUM, "CWE-561", next,
+                    ctx.report(Rule.UNREACHABLE_CODE, Severity.MEDIUM, next,
                             "This code can never run: it follows a " + kind.name().toLowerCase(Locale.ROOT)
                                     + " statement in the same block.");
                     break;
@@ -272,7 +272,8 @@ final class QualityRules {
         for (Token comment : ctx.comments) {
             Matcher m = TODO.matcher(comment.text());
             if (m.find()) {
-                ctx.report("todo-comment", Category.QUALITY, Severity.INFO, null, comment.line(), comment.column(),
+                ctx.report(Rule.TODO_COMMENT, Severity.INFO, comment.line(), comment.column(),
+                        comment.endLine(), comment.endColumn(),
                         m.group(1) + " comment left in code: " + abbreviate(comment.text().trim()));
             }
         }
@@ -314,7 +315,7 @@ final class QualityRules {
                 placeholder = stub && (marked || !isMethod(ctx, function));
                 if (placeholder && !marked) {
                     // 표시 없는 모듈 수준 스텁은 테스트 픽스처일 수도 있어 INFO
-                    ctx.report("placeholder-implementation", Category.QUALITY, Severity.INFO, null, function,
+                    ctx.report(Rule.PLACEHOLDER_IMPLEMENTATION, Severity.INFO, function,
                             "Function '" + function.text() + "' has an empty body; the implementation may be incomplete.");
                     continue;
                 }
@@ -332,7 +333,7 @@ final class QualityRules {
     }
 
     private static void report(RuleContext ctx, Node function) {
-        ctx.report("placeholder-implementation", Category.QUALITY, Severity.LOW, null, function,
+        ctx.report(Rule.PLACEHOLDER_IMPLEMENTATION, Severity.LOW, function,
                 "Function '" + function.text() + "' has a placeholder body; the implementation may be incomplete.");
     }
 
@@ -406,7 +407,7 @@ final class QualityRules {
         for (Node node : ctx.nodes) {
             if (node.kind() == NodeKind.BINARY && (node.text().equals("==") || node.text().equals("!="))
                     && (isNone(node.child(0)) || isNone(node.child(1)))) {
-                ctx.report("none-comparison", Category.QUALITY, Severity.LOW, null, node,
+                ctx.report(Rule.NONE_COMPARISON, Severity.LOW, node,
                         "Compare with None using 'is' / 'is not' instead of '" + node.text() + "'.");
             }
         }
@@ -424,7 +425,7 @@ final class QualityRules {
         for (Node node : ctx.nodes) {
             if (node.kind() == NodeKind.BINARY && (node.text().equals("==") || node.text().equals("!="))
                     && (node.child(0).isStringLiteral() || node.child(1).isStringLiteral())) {
-                ctx.report("string-reference-comparison", Category.QUALITY, Severity.MEDIUM, "CWE-597", node,
+                ctx.report(Rule.STRING_REFERENCE_COMPARISON, Severity.MEDIUM, node,
                         "Strings compared with '" + node.text() + "' compare references, not contents; use equals().");
             }
         }
@@ -443,8 +444,8 @@ final class QualityRules {
                 continue;
             }
             covered.set(from, to + 1);
-            ctx.report("duplicate-code", Category.QUALITY, Severity.LOW, null, pair.second().startLine(),
-                    pair.second().startColumn(), "Lines " + pair.second().startLine() + "-" + pair.second().endLine()
+            ctx.report(Rule.DUPLICATE_CODE, Severity.LOW, pair.second().startLine(),
+                    pair.second().startColumn(), to, pair.second().endColumn(), "Lines " + from + "-" + to
                             + " duplicate lines " + pair.first().startLine() + "-" + pair.first().endLine()
                             + " (" + pair.tokenCount() + " tokens, " + pair.type() + "); extract a shared function.");
         }

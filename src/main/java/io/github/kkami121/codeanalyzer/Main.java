@@ -1,6 +1,9 @@
 package io.github.kkami121.codeanalyzer;
 
 import io.github.kkami121.codeanalyzer.analysis.AnalysisReport;
+import io.github.kkami121.codeanalyzer.analysis.AnalysisConfig;
+import io.github.kkami121.codeanalyzer.analysis.DiffParser;
+import io.github.kkami121.codeanalyzer.analysis.Rule;
 import io.github.kkami121.codeanalyzer.analysis.Finding;
 import io.github.kkami121.codeanalyzer.analysis.Severity;
 import io.github.kkami121.codeanalyzer.clone.CloneDetector;
@@ -11,8 +14,12 @@ import io.github.kkami121.codeanalyzer.lexer.DecafFormatter;
 import io.github.kkami121.codeanalyzer.lexer.LexResult;
 import io.github.kkami121.codeanalyzer.lexer.Token;
 import io.github.kkami121.codeanalyzer.server.AnalyzerServer;
+import io.github.kkami121.codeanalyzer.sarif.SarifWriter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -27,7 +34,9 @@ public final class Main {
             "Code Analyzer " + CodeAnalyzer.VERSION,
             "",
             "Usage:",
-            "  analyze <file>... [--language L] [--format text|json] [--fail-on low|medium|high|critical]",
+            "  analyze <file>... [--language L] [--format text|json|sarif] [--diff patch] [--config file]",
+            "                    [--fail-on low|medium|high|critical]",
+            "  rules [--format text|json]",
             "  tokens <file> [--language L] [--format text|json|decaf]",
             "  metrics <file> [--language L]",
             "  clones <file>... [--min-tokens N]",
@@ -64,6 +73,8 @@ public final class Main {
         switch (args[0]) {
             case "analyze":
                 return analyze(options);
+            case "rules":
+                return rules(options);
             case "tokens":
                 return tokens(options);
             case "metrics":
@@ -88,40 +99,94 @@ public final class Main {
         }
     }
 
-    /**
-     * 종합 분석. --fail-on 을 주면 그 심각도 이상의 발견 사항이 있을 때 종료 코드 1 (CI용).
-     */
+    private static int rules(Options options) {
+        String format = options.value("--format", "text");
+        if (!format.equals("text") && !format.equals("json")) {
+            throw new IllegalArgumentException("Expected text or json for rules");
+        }
+        List<Object> rows = new ArrayList<>();
+        for (Rule rule : CodeAnalyzer.rules()) {
+            if (format.equals("json")) {
+                rows.add(JsonMapper.toMap(rule));
+            } else {
+                System.out.printf("%s [%s %s%s] %s%n  %s%n  Fix: %s%n", rule.id(), rule.category(),
+                        rule.defaultSeverity(), rule.cwe() == null ? "" : " " + rule.cwe(),
+                        rule.displayName(), rule.description(), rule.remediation());
+            }
+        }
+        if (format.equals("json")) {
+            System.out.println(Json.writePretty(rows));
+        }
+        return 0;
+    }
+
+    private static String read(Path path) throws IOException {
+        return new String(Files.readAllBytes(path), StandardCharsets.UTF_8).replaceFirst("^\uFEFF", "");
+    }
+
+    private static String repositoryPath(Path path) {
+        Path base = Paths.get("").toAbsolutePath().normalize();
+        Path absolute = path.toAbsolutePath().normalize();
+        return SourceFile.normalizePath((absolute.startsWith(base) ? base.relativize(absolute) : absolute).toString());
+    }
+
     private static int analyze(Options options) throws IOException {
         if (options.files.isEmpty()) {
             throw new IllegalArgumentException("analyze needs at least one file");
         }
         String format = options.value("--format", "text");
+        if (!format.equals("text") && !format.equals("json") && !format.equals("sarif")) {
+            throw new IllegalArgumentException("Unknown format '" + format + "' (text, json, sarif)");
+        }
+        Path configPath = Paths.get(options.value("--config", ".codeanalyzer.json"));
+        AnalysisConfig config = options.values.containsKey("--config") || Files.exists(configPath)
+                ? AnalysisConfig.parse(read(configPath)) : AnalysisConfig.DEFAULT;
+        String patch = options.value("--diff", null);
+        DiffParser diff = patch == null ? null : DiffParser.parse(read(Paths.get(patch)));
         String failOn = options.value("--fail-on", null);
-        Severity threshold = failOn == null ? null : Severity.valueOf(failOn.toUpperCase(java.util.Locale.ROOT));
+        Severity threshold = failOn == null ? config.failOn() : Severity.valueOf(failOn.toUpperCase(java.util.Locale.ROOT));
         List<Object> reports = new ArrayList<>();
+        List<AnalysisReport> sarif = new ArrayList<>();
         boolean failed = false;
-        for (SourceFile file : options.sourceFiles()) {
+        for (String input : options.files) {
+            Path path = Paths.get(input);
+            String name = repositoryPath(path);
+            if (config.excludes(name) || (diff != null && !diff.paths().contains(name))) {
+                continue;
+            }
+            String language = options.value("--language", null);
+            SourceFile file = new SourceFile(name, language == null ? Language.fromFileName(name)
+                    : Language.fromName(language), new String(Files.readAllBytes(path), StandardCharsets.UTF_8));
             AnalysisReport report = CodeAnalyzer.analyze(file);
+            if (diff != null || config != AnalysisConfig.DEFAULT) {
+                report = report.filter(config, diff);
+            }
             Severity highest = report.highestSeverity();
             if (threshold != null && highest != null && highest.compareTo(threshold) >= 0) {
                 failed = true;
             }
             if (format.equals("json")) {
-                reports.add(JsonMapper.toMap(report));
-            } else if (format.equals("text")) {
-                printReport(report);
+                Map<String, Object> row = JsonMapper.toMap(report);
+                row.put("source", path.toString()); // Preserve the original CLI path independently of fingerprinting.
+                reports.add(row);
+            } else if (format.equals("sarif")) {
+                sarif.add(report);
             } else {
-                throw new IllegalArgumentException("Unknown format '" + format + "' (text, json)");
+                printReport(path, report);
             }
         }
         if (format.equals("json")) {
             System.out.println(Json.writePretty(reports.size() == 1 ? reports.get(0) : reports));
+        } else if (format.equals("sarif")) {
+            byte[] bytes = (SarifWriter.write(sarif) + "\n").getBytes(StandardCharsets.UTF_8);
+            System.out.write(bytes, 0, bytes.length);
+            System.out.flush();
         }
         return failed ? 1 : 0;
     }
 
-    private static void printReport(AnalysisReport report) {
-        System.out.println("== " + report.sourceName() + " (" + report.language().displayName() + ")");
+    private static void printReport(Path path, AnalysisReport report) {
+        System.out.println("== " + path + " (" + report.language().displayName() + ")");
         System.out.printf("   difficulty %s, max complexity %d, %d functions, %d classes%s%n",
                 report.metrics().difficulty(), report.metrics().maxCyclomaticComplexity(), report.functionCount(),
                 report.classCount(), report.parseErrors().isEmpty() ? "" : ", " + report.parseErrors().size()

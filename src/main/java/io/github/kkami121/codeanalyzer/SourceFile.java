@@ -34,6 +34,16 @@ public final class SourceFile {
         return name;
     }
 
+    /** 저장소 상대 경로의 구분자를 통일한다. 파일 시스템에 접근하지 않는다. */
+    public static String normalizePath(String name) {
+        String path = name.replace('\\', '/');
+        int start = 0;
+        while (path.startsWith("./", start)) {
+            start += 2;
+        }
+        return path.substring(start);
+    }
+
     public Language language() {
         return language;
     }

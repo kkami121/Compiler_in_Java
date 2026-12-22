@@ -27,6 +27,9 @@ import java.util.regex.Pattern;
 /** 종합 분석기: 어휘분석 → 구문분석 → 지표 → 품질/보안 규칙 → 스타일. 상태가 없다. */
 public final class Analyzer {
 
+    static final Comparator<Finding> FINDING_ORDER = Comparator.comparingInt(Finding::line)
+            .thenComparingInt(Finding::column).thenComparing(Finding::severity, Comparator.reverseOrder());
+
     private Analyzer() {
     }
 
@@ -43,8 +46,7 @@ public final class Analyzer {
         SecurityRules.run(ctx);
 
         List<Finding> findings = withoutSuppressed(deduplicate(ctx.findings), lex);
-        findings.sort(Comparator.comparingInt(Finding::line).thenComparingInt(Finding::column)
-                .thenComparing(f -> f.severity(), Comparator.reverseOrder()));
+        findings.sort(FINDING_ORDER);
 
         Node root = tree.root();
         int imports = 0;

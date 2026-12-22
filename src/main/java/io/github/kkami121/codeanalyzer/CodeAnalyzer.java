@@ -2,6 +2,7 @@ package io.github.kkami121.codeanalyzer;
 
 import io.github.kkami121.codeanalyzer.analysis.AnalysisReport;
 import io.github.kkami121.codeanalyzer.analysis.Analyzer;
+import io.github.kkami121.codeanalyzer.analysis.Rule;
 import io.github.kkami121.codeanalyzer.clone.CloneDetector;
 import io.github.kkami121.codeanalyzer.clone.ClonePair;
 import io.github.kkami121.codeanalyzer.lexer.LexResult;
@@ -9,6 +10,8 @@ import io.github.kkami121.codeanalyzer.metrics.CodeMetrics;
 import io.github.kkami121.codeanalyzer.metrics.MetricsCalculator;
 import io.github.kkami121.codeanalyzer.parser.SyntaxTree;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -29,6 +32,10 @@ public final class CodeAnalyzer {
     private static final CloneDetector DEFAULT_DETECTOR = new CloneDetector();
 
     private CodeAnalyzer() {
+    }
+
+    public static List<Rule> rules() {
+        return Collections.unmodifiableList(Arrays.asList(Rule.values()));
     }
 
     /** 토큰 분리 (어휘분석). */

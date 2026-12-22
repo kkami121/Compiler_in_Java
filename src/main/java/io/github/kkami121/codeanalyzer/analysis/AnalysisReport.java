@@ -54,6 +54,24 @@ public final class AnalysisReport {
         return findings;
     }
 
+    /** Apply policy and optionally restrict findings to changed lines. Metrics remain file-wide. */
+    public AnalysisReport filter(AnalysisConfig config, DiffParser diff) {
+        List<Finding> selected = new ArrayList<>();
+        if (!config.excludes(sourceName)) {
+            for (Finding finding : findings) {
+                if (diff == null || diff.overlaps(sourceName, finding.line(), finding.endLine())) {
+                    Finding adjusted = config.apply(finding);
+                    if (adjusted != null) {
+                        selected.add(adjusted);
+                    }
+                }
+            }
+        }
+        selected.sort(Analyzer.FINDING_ORDER);
+        return new AnalysisReport(sourceName, language, metrics, selected, parseErrors, classCount,
+                functionCount, importCount, style);
+    }
+
     public List<Finding> findings(Category category) {
         List<Finding> result = new ArrayList<>();
         for (Finding finding : findings) {

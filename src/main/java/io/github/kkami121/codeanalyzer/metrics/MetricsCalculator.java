@@ -87,7 +87,7 @@ public final class MetricsCalculator {
             CodeStructure.FunctionSpan span = spans.get(f);
             Token first = tokens.get(span.start);
             Token last = tokens.get(Math.min(span.end, tokens.size() - 1));
-            functions.add(new FunctionMetrics(span.name, first.line(), last.endLine(), complexity[f],
+            functions.add(new FunctionMetrics(span.name, first.line(), last.endLine(), last.endColumn(), complexity[f],
                     span.maxNesting, Halstead.of(owned.get(f))));
         }
 

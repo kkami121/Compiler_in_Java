@@ -133,7 +133,7 @@ final class SecurityRules {
         Node arg = RuleContext.argument(call, 0, null);
         boolean constant = arg != null && arg.isStringLiteral() && !RuleContext.isFormattedString(arg);
         Severity severity = ctx.isBuiltString(arg) ? Severity.HIGH : constant ? Severity.LOW : Severity.MEDIUM;
-        ctx.report("code-injection", Category.SECURITY, severity, "CWE-95", call,
+        ctx.report(Rule.CODE_INJECTION, severity, call,
                 callee.text() + "() executes " + (constant ? "a string as code" : "dynamically built code")
                         + "; if any part comes from input, attackers can run arbitrary code. "
                         + "Use ast.literal_eval or explicit parsing.");
@@ -147,7 +147,7 @@ final class SecurityRules {
         if (PY_SHELL_CALLS.contains(name)) {
             Severity severity = ctx.isBuiltString(command) ? Severity.HIGH
                     : RuleContext.isNonConstant(command) ? Severity.MEDIUM : Severity.LOW;
-            ctx.report("command-injection", Category.SECURITY, severity, "CWE-78", call,
+            ctx.report(Rule.COMMAND_INJECTION, severity, call,
                     name + "() runs a shell command" + describe(ctx, command)
                             + "; use subprocess.run([...]) with an argument list instead.");
         } else if (PY_SUBPROCESS.contains(name) || name.equals("asyncio.create_subprocess_shell")) {
@@ -158,7 +158,7 @@ final class SecurityRules {
             }
             Severity severity = ctx.isBuiltString(command) ? Severity.HIGH
                     : RuleContext.isNonConstant(command) ? Severity.MEDIUM : Severity.LOW;
-            ctx.report("command-injection", Category.SECURITY, severity, "CWE-78", call,
+            ctx.report(Rule.COMMAND_INJECTION, severity, call,
                     name + "() with shell=True passes the command through the shell" + describe(ctx, command)
                             + "; pass an argument list without shell=True.");
         }
@@ -187,7 +187,7 @@ final class SecurityRules {
         // 매개변수도 함께 넘기면 조립 부분은 대개 테이블/열 이름이다: 위험은 있지만 낮춘다
         boolean hasParameters = RuleContext.positionalArguments(call).size() > 1
                 || RuleContext.keywordArgument(call, "params") != null;
-        ctx.report("sql-injection", Category.SECURITY, hasParameters ? Severity.MEDIUM : Severity.HIGH, "CWE-89", call,
+        ctx.report(Rule.SQL_INJECTION, hasParameters ? Severity.MEDIUM : Severity.HIGH, call,
                 method + "() receives a SQL string built by concatenation/formatting"
                         + (hasParameters ? " (bound parameters are also used; make sure the assembled parts are not user input)" : "")
                         + "; use parameterized queries (placeholders + bound parameters).");
@@ -241,7 +241,7 @@ final class SecurityRules {
                 || secret.matches("(?i)(password|secret|token|none|null|true|false|bearer|basic)")) {
             return; // 환경 변수 이름, 설정 참조, 필드 이름 등
         }
-        ctx.report("hardcoded-secret", Category.SECURITY, placeholder ? Severity.MEDIUM : Severity.HIGH, "CWE-798", node,
+        ctx.report(Rule.HARDCODED_SECRET, placeholder ? Severity.MEDIUM : Severity.HIGH, node,
                 "'" + name + "' is assigned a hard-coded secret" + (placeholder ? " (looks like a placeholder)" : "")
                         + "; load it from the environment or a secret manager.");
     }
@@ -269,8 +269,8 @@ final class SecurityRules {
             }
             for (Pattern pattern : TOKEN_PATTERNS) {
                 if (pattern.matcher(token.text()).find()) {
-                    ctx.report("hardcoded-secret", Category.SECURITY, Severity.HIGH, "CWE-798", token.line(),
-                            token.column(), "String literal contains what looks like a real credential "
+                    ctx.report(Rule.HARDCODED_SECRET, Severity.HIGH, token.line(),
+                            token.column(), token.endLine(), token.endColumn(), "String literal contains what looks like a real credential "
                                     + "(API key, token, private key or password in a URL); revoke and remove it.");
                     break;
                 }
@@ -288,14 +288,14 @@ final class SecurityRules {
             if (name.equals("torch.load") && RuleContext.isLiteral(RuleContext.keywordArgument(call, "weights_only"), "True")) {
                 return;
             }
-            ctx.report("insecure-deserialization", Category.SECURITY, Severity.MEDIUM, "CWE-502", call,
+            ctx.report(Rule.INSECURE_DESERIALIZATION, Severity.MEDIUM, call,
                     name + "() can execute arbitrary code while loading untrusted data; use a safe format such as JSON.");
         } else if (name.equals("yaml.load")) {
             Node loader = RuleContext.argument(call, 1, "Loader");
             String loaderName = loader == null ? null : ctx.resolve(loader.qualifiedName());
             if (loaderName == null || !(SAFE_YAML_LOADERS.contains(loaderName)
                     || SAFE_YAML_LOADERS.contains(loader.qualifiedName()))) {
-                ctx.report("insecure-deserialization", Category.SECURITY, Severity.HIGH, "CWE-502", call,
+                ctx.report(Rule.INSECURE_DESERIALIZATION, Severity.HIGH, call,
                         "yaml.load() without SafeLoader can construct arbitrary objects; use yaml.safe_load().");
             }
         }
@@ -317,7 +317,7 @@ final class SecurityRules {
         if (algorithm == null || RuleContext.isLiteral(RuleContext.keywordArgument(call, "usedforsecurity"), "False")) {
             return;
         }
-        ctx.report("weak-hash", Category.SECURITY, Severity.MEDIUM, "CWE-328", call,
+        ctx.report(Rule.WEAK_HASH, Severity.MEDIUM, call,
                 algorithm.toUpperCase(Locale.ROOT) + " is broken for security purposes; use SHA-256 or better "
                         + "(or pass usedforsecurity=False for non-security checksums).");
     }
@@ -332,7 +332,7 @@ final class SecurityRules {
         boolean securityTarget = target != null && isSecurityName(target);
         boolean securityFunction = isSecurityName(functionName);
         if (securityTarget || securityFunction) {
-            ctx.report("insecure-random", Category.SECURITY, Severity.MEDIUM, "CWE-330", randomSource,
+            ctx.report(Rule.INSECURE_RANDOM, Severity.MEDIUM, randomSource,
                     "Predictable random generator used for a security value"
                             + (securityTarget ? " ('" + target + "')" : " in '" + functionName + "'")
                             + "; use the secrets module (Python) or SecureRandom (Java).");
@@ -390,15 +390,15 @@ final class SecurityRules {
 
     private static void tlsPython(RuleContext ctx, Node call, String name) {
         if (RuleContext.isLiteral(RuleContext.keywordArgument(call, "verify"), "False")) {
-            ctx.report("tls-verification-disabled", Category.SECURITY, Severity.HIGH, "CWE-295", call,
+            ctx.report(Rule.TLS_VERIFICATION_DISABLED, Severity.HIGH, call,
                     "verify=False disables TLS certificate checks; connections can be intercepted (MITM).");
         }
         if (name != null && name.equals("ssl._create_unverified_context")) {
-            ctx.report("tls-verification-disabled", Category.SECURITY, Severity.HIGH, "CWE-295", call,
+            ctx.report(Rule.TLS_VERIFICATION_DISABLED, Severity.HIGH, call,
                     "Unverified SSL context disables certificate checks.");
         }
         if (name != null && HTTP_CALLS.contains(name) && RuleContext.keywordArgument(call, "timeout") == null) {
-            ctx.report("missing-timeout", Category.SECURITY, Severity.LOW, "CWE-400", call,
+            ctx.report(Rule.MISSING_TIMEOUT, Severity.LOW, call,
                     name + "() has no timeout; a slow server can hang this code forever.");
         }
     }
@@ -406,16 +406,16 @@ final class SecurityRules {
     private static void pythonMisc(RuleContext ctx, Node call, String name) {
         String method = RuleContext.methodName(call);
         if ("run".equals(method) && RuleContext.isLiteral(RuleContext.keywordArgument(call, "debug"), "True")) {
-            ctx.report("debug-mode-enabled", Category.SECURITY, Severity.MEDIUM, "CWE-489", call,
+            ctx.report(Rule.DEBUG_MODE_ENABLED, Severity.MEDIUM, call,
                     "debug=True exposes an interactive debugger/stack traces; never enable it in production.");
         }
         if (name != null && (name.equals("tempfile.mktemp") || name.equals("os.tempnam") || name.equals("os.tmpnam"))) {
-            ctx.report("insecure-temp-file", Category.SECURITY, Severity.MEDIUM, "CWE-377", call,
+            ctx.report(Rule.INSECURE_TEMP_FILE, Severity.MEDIUM, call,
                     name + "() is race-prone (another process can create the file first); use tempfile.mkstemp() "
                             + "or NamedTemporaryFile().");
         }
         if (name != null && PY_XML_PARSE.contains(name)) {
-            ctx.report("xml-external-entities", Category.SECURITY, Severity.LOW, "CWE-611", call,
+            ctx.report(Rule.XML_EXTERNAL_ENTITIES, Severity.LOW, call,
                     name + "() parses XML with the standard library; for untrusted input use defusedxml.");
         }
     }
@@ -428,19 +428,19 @@ final class SecurityRules {
             return;
         }
         if (name.equals("ssl.CERT_NONE")) {
-            ctx.report("tls-verification-disabled", Category.SECURITY, Severity.HIGH, "CWE-295", node,
+            ctx.report(Rule.TLS_VERIFICATION_DISABLED, Severity.HIGH, node,
                     "ssl.CERT_NONE disables certificate verification.");
         } else if (name.endsWith("NoopHostnameVerifier") || name.endsWith("ALLOW_ALL_HOSTNAME_VERIFIER")) {
-            ctx.report("tls-verification-disabled", Category.SECURITY, Severity.HIGH, "CWE-295", node,
+            ctx.report(Rule.TLS_VERIFICATION_DISABLED, Severity.HIGH, node,
                     "Hostname verification is disabled; any certificate for any host is accepted.");
         } else if (name.endsWith("MODE_ECB")) {
-            ctx.report("weak-cipher", Category.SECURITY, Severity.MEDIUM, "CWE-327", node,
+            ctx.report(Rule.WEAK_CIPHER, Severity.MEDIUM, node,
                     "ECB mode leaks patterns in the plaintext; use an authenticated mode such as GCM.");
         } else if (node.kind() == NodeKind.ATTRIBUTE && node.text().equals("check_hostname")) {
             Node parent = ctx.parent(node);
             if (parent != null && parent.kind() == NodeKind.ASSIGN && parent.child(0) == node
                     && RuleContext.isLiteral(parent.lastChild(), "False")) {
-                ctx.report("tls-verification-disabled", Category.SECURITY, Severity.MEDIUM, "CWE-295", parent,
+                ctx.report(Rule.TLS_VERIFICATION_DISABLED, Severity.MEDIUM, parent,
                         "check_hostname = False accepts certificates issued for other hosts.");
             }
         }
@@ -462,7 +462,7 @@ final class SecurityRules {
             }
             String text = RuleContext.stringValue(value);
             if ("0.0.0.0".equals(text) && (hostKeyword || (method != null && BIND_METHODS.contains(method)))) {
-                ctx.report("bind-all-interfaces", Category.SECURITY, Severity.LOW, "CWE-1327", value,
+                ctx.report(Rule.BIND_ALL_INTERFACES, Severity.LOW, value,
                         "Binding to all network interfaces exposes the service on every network; "
                                 + "bind to 127.0.0.1 unless public access is intended.");
             }
@@ -480,35 +480,35 @@ final class SecurityRules {
         if (method.equals("exec") && name != null && name.contains("getRuntime()") && !isArgumentArray(ctx, first)) {
             Severity severity = ctx.isBuiltString(first) ? Severity.HIGH
                     : RuleContext.isNonConstant(first) ? Severity.MEDIUM : Severity.LOW;
-            ctx.report("command-injection", Category.SECURITY, severity, "CWE-78", call,
+            ctx.report(Rule.COMMAND_INJECTION, severity, call,
                     "Runtime.exec() runs an OS command" + describe(ctx, first)
                             + "; validate input and pass arguments as an array via ProcessBuilder.");
         }
         if (method.equals("eval") && name != null && !name.startsWith("this.") && first != null
                 && RuleContext.isNonConstant(first) && callOnScriptEngine(ctx, call)) {
-            ctx.report("code-injection", Category.SECURITY, Severity.HIGH, "CWE-95", call,
+            ctx.report(Rule.CODE_INJECTION, Severity.HIGH, call,
                     "ScriptEngine.eval() executes dynamically supplied script code.");
         }
         if (method.equals("getInstance") && name != null && firstString != null) {
             String algorithm = firstString.toUpperCase(Locale.ROOT);
             if (name.endsWith("MessageDigest.getInstance") && algorithm.matches("MD2|MD4|MD5|SHA-?1|SHA")) {
-                ctx.report("weak-hash", Category.SECURITY, Severity.MEDIUM, "CWE-328", call,
+                ctx.report(Rule.WEAK_HASH, Severity.MEDIUM, call,
                         firstString + " is broken for security purposes; use SHA-256 or better.");
             } else if (name.endsWith("Cipher.getInstance") && (algorithm.startsWith("DES") || algorithm.contains("RC4")
                     || algorithm.contains("RC2") || algorithm.contains("BLOWFISH") || algorithm.contains("/ECB/")
                     || algorithm.equals("AES"))) {
-                ctx.report("weak-cipher", Category.SECURITY, Severity.MEDIUM, "CWE-327", call,
+                ctx.report(Rule.WEAK_CIPHER, Severity.MEDIUM, call,
                         "Cipher \"" + firstString + "\" is weak" + (algorithm.equals("AES") ? " (defaults to ECB mode)" : "")
                                 + "; use AES/GCM/NoPadding.");
             }
         }
         if ((method.equals("md5Hex") || method.equals("md5") || method.equals("sha1Hex") || method.equals("sha1"))
                 && name != null && name.contains("DigestUtils")) {
-            ctx.report("weak-hash", Category.SECURITY, Severity.MEDIUM, "CWE-328", call,
+            ctx.report(Rule.WEAK_HASH, Severity.MEDIUM, call,
                     method + " uses a broken hash algorithm; use SHA-256 or better.");
         }
         if (method.equals("printStackTrace") && call.children().size() == 1) {
-            ctx.report("stack-trace-exposure", Category.SECURITY, Severity.LOW, "CWE-209", call,
+            ctx.report(Rule.STACK_TRACE_EXPOSURE, Severity.LOW, call,
                     "printStackTrace() can leak internal details to users/logs; use a logger with controlled output.");
         }
         if (method.equals("random") && "Math.random()".equals(name + "()")) {
@@ -516,7 +516,7 @@ final class SecurityRules {
         }
         if ((method.equals("setHostnameVerifier") || method.equals("setDefaultHostnameVerifier")) && first != null
                 && first.kind() == NodeKind.LAMBDA && RuleContext.isLiteral(first.lastChild(), "true")) {
-            ctx.report("tls-verification-disabled", Category.SECURITY, Severity.HIGH, "CWE-295", call,
+            ctx.report(Rule.TLS_VERIFICATION_DISABLED, Severity.HIGH, call,
                     "HostnameVerifier always returns true; any certificate for any host is accepted.");
         }
     }
@@ -576,11 +576,11 @@ final class SecurityRules {
             return;
         }
         if (type.equals("ObjectInputStream") || type.endsWith(".ObjectInputStream")) {
-            ctx.report("insecure-deserialization", Category.SECURITY, Severity.MEDIUM, "CWE-502", node,
+            ctx.report(Rule.INSECURE_DESERIALIZATION, Severity.MEDIUM, node,
                     "Java deserialization of untrusted data can execute code (gadget chains); "
                             + "use an ObjectInputFilter or a data format such as JSON.");
         } else if (type.equals("XMLDecoder") || type.endsWith(".XMLDecoder")) {
-            ctx.report("insecure-deserialization", Category.SECURITY, Severity.HIGH, "CWE-502", node,
+            ctx.report(Rule.INSECURE_DESERIALIZATION, Severity.HIGH, node,
                     "XMLDecoder can instantiate arbitrary classes from its input.");
         } else if (type.equals("Random") || type.equals("java.util.Random")) {
             insecureRandom(ctx, node, true);
@@ -603,7 +603,7 @@ final class SecurityRules {
                 && body.children().size() == 1 && body.child(0).kind() == NodeKind.RETURN
                 && RuleContext.isLiteral(body.child(0).firstChild(), "true");
         if (trustAll || verifyAll) {
-            ctx.report("tls-verification-disabled", Category.SECURITY, Severity.HIGH, "CWE-295", function,
+            ctx.report(Rule.TLS_VERIFICATION_DISABLED, Severity.HIGH, function,
                     name + "() accepts every certificate/host; TLS no longer protects against interception.");
         }
     }
@@ -631,7 +631,7 @@ final class SecurityRules {
             }
         }
         if (factoryCall != null && !hardened) {
-            ctx.report("xml-external-entities", Category.SECURITY, Severity.MEDIUM, "CWE-611", factoryCall,
+            ctx.report(Rule.XML_EXTERNAL_ENTITIES, Severity.MEDIUM, factoryCall,
                     "XML parser factory is used without disabling external entities/DTDs (XXE); "
                             + "set FEATURE_SECURE_PROCESSING and disallow-doctype-decl.");
         }

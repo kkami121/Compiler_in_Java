@@ -2,6 +2,7 @@ package io.github.kkami121.codeanalyzer.json;
 
 import io.github.kkami121.codeanalyzer.analysis.AnalysisReport;
 import io.github.kkami121.codeanalyzer.analysis.Finding;
+import io.github.kkami121.codeanalyzer.analysis.Rule;
 import io.github.kkami121.codeanalyzer.analysis.StyleProfile;
 import io.github.kkami121.codeanalyzer.clone.ClonePair;
 import io.github.kkami121.codeanalyzer.parser.ParseError;
@@ -94,6 +95,20 @@ public final class JsonMapper {
         return map;
     }
 
+    public static Map<String, Object> toMap(Rule rule) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("id", rule.id());
+        map.put("name", rule.displayName());
+        map.put("category", rule.category());
+        map.put("defaultSeverity", rule.defaultSeverity());
+        map.put("cwe", rule.cwe());
+        map.put("description", rule.description());
+        map.put("remediation", rule.remediation());
+        map.put("badExample", rule.badExample());
+        map.put("goodExample", rule.goodExample());
+        return map;
+    }
+
     public static Map<String, Object> toMap(AnalysisReport report) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("source", report.sourceName());
@@ -116,6 +131,10 @@ public final class JsonMapper {
             f.put("cwe", finding.cwe());
             f.put("line", finding.line());
             f.put("column", finding.column());
+            f.put("endLine", finding.endLine());
+            f.put("endColumn", finding.endColumn());
+            f.put("fingerprint", finding.fingerprint());
+            f.put("remediation", finding.remediation());
             f.put("message", finding.message());
             findings.add(f);
         }

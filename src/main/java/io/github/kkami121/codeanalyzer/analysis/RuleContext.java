@@ -26,6 +26,8 @@ final class RuleContext {
     final List<Token> comments;
     final List<Node> nodes;
     final List<Finding> findings = new ArrayList<>();
+    private final Map<String, String> fingerprints = new HashMap<>();
+    private String[] lines;
 
     private final Map<Node, Node> parents = new IdentityHashMap<>();
     /** 바인딩 이름 → 전체 이름. Python: np → numpy, run → subprocess.run. Java: List → java.util.List. */
@@ -342,11 +344,20 @@ final class RuleContext {
         return count;
     }
 
-    void report(String ruleId, Category category, Severity severity, String cwe, Node at, String message) {
-        findings.add(new Finding(ruleId, category, severity, cwe, message, at.line(), at.column(), at.endLine()));
+    void report(Rule rule, Severity severity, Node at, String message) {
+        report(rule, severity, at.line(), at.column(), at.endLine(), at.endColumn(), message);
     }
 
-    void report(String ruleId, Category category, Severity severity, String cwe, int line, int column, String message) {
-        findings.add(new Finding(ruleId, category, severity, cwe, message, line, column, line));
+    void report(Rule rule, Severity severity, int line, int column, int endLine, int endColumn, String message) {
+        if (lines == null) {
+            lines = file.content().split("\n", -1);
+        }
+        // Many calls on one minified line share the same fingerprint.
+        String fingerprint = fingerprints.computeIfAbsent(rule.id() + "@" + line, key -> {
+            String text = lines[line - 1].replaceFirst("^\uFEFF", "").trim().replaceAll("\\s+", " ");
+            return Finding.fingerprint(rule.id(), SourceFile.normalizePath(file.name()), text);
+        });
+        findings.add(new Finding(rule.id(), rule.category(), severity, rule.cwe(), message,
+                line, column, endLine, endColumn, fingerprint));
     }
 }

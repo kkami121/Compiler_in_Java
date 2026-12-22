@@ -6,15 +6,17 @@ public final class FunctionMetrics {
     private final String name;
     private final int startLine;
     private final int endLine;
+    private final int endColumn;
     private final int cyclomaticComplexity;
     private final int maxNestingDepth;
     private final Halstead halstead;
 
-    FunctionMetrics(String name, int startLine, int endLine, int cyclomaticComplexity, int maxNestingDepth,
+    FunctionMetrics(String name, int startLine, int endLine, int endColumn, int cyclomaticComplexity, int maxNestingDepth,
                     Halstead halstead) {
         this.name = name;
         this.startLine = startLine;
         this.endLine = endLine;
+        this.endColumn = endColumn;
         this.cyclomaticComplexity = cyclomaticComplexity;
         this.maxNestingDepth = maxNestingDepth;
         this.halstead = halstead;
@@ -30,6 +32,10 @@ public final class FunctionMetrics {
 
     public int endLine() {
         return endLine;
+    }
+
+    public int endColumn() {
+        return endColumn;
     }
 
     public int lineCount() {

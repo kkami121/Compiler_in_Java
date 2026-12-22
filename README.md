@@ -7,7 +7,7 @@ Java와 Python 소스 코드를 정적 분석하는 Java 라이브러리이자 C
 | 폴더 | 역할 | Git 포함 여부 |
 | --- | --- | --- |
 | `src/main/java/` | 어휘·구문 분석기, 지표·보안 규칙, CLI와 HTTP API의 Java 구현 | 포함 |
-| `src/test/java/`, `src/test/resources/` | JUnit 테스트와 Decaf 입력·기대 출력 샘플 | 포함 |
+| `src/test/java/`, `src/test/resources/` | JUnit 테스트, Decaf 샘플, SARIF 2.1.0 검증 스키마 | 포함 |
 | `tools/` | AI 작성 코드 검토 실험의 특징 추출·모델 비교 Python 스크립트와 자체 테스트 | 포함 (`__pycache__/` 제외) |
 | `data/origin/` | 출처 라벨을 적은 매니페스트, 가져온 코드 샘플, 특징 CSV와 평가 보고서 등 로컬 실험 데이터 | 제외 |
 | `target/` | Maven 빌드가 생성한 JAR, 컴파일 결과, 테스트 보고서, API 문서 | 제외; `mvn package`로 재생성 |
@@ -47,8 +47,6 @@ React는 별도 프로그래밍 언어가 아니라 JavaScript 안에 마크업�
 | CPython 3.14 표준 라이브러리 | 3,602개 파일, 99만 줄 | 1 (CPython이 일부러 넣은 잘못된 코드) | 0 | 0 | 약 16만 줄/초 |
 
 보안 규칙은 이 두 코드베이스에 돌려 오탐을 줄였습니다. JDK에서 하드코딩 비밀값 오탐은 0건입니다.
-
-JavaScript 계열 렉서는 Sircle `WebContent`의 `.js`·`.ts` 1,475개 중 API 시험 크기인 900KB 이하 1,461개를 읽었고 어휘 오류는 0건이었습니다. 나머지 14개 대형 파일은 이 시험에서 제외했습니다. 결과는 로컬 `data/origin/sircle-script-audit.json`에 있습니다. 이 검증은 JavaScript 구문·보안 규칙이나 AI 작성 여부의 정확도를 뜻하지 않습니다.
 
 ## 설치 (JitPack)
 
@@ -109,13 +107,85 @@ Java가 설치돼 있다면 jar로 바로 실행해도 됩니다: `java -jar cod
 
 | 명령 | 설명 |
 |---|---|
-| `analyze <file>... [--format text\|json] [--fail-on low\|medium\|high\|critical]` | 종합 분석 |
+| `analyze <file>... [--format text\|json\|sarif] [--diff patch] [--config file] [--fail-on low\|medium\|high\|critical]` | 종합 분석 또는 변경 줄 검토 |
+| `rules [--format text\|json]` | 29개 규칙의 설명과 수정 방법을 조회합니다. JSON에는 개선 전후 예시도 들어 있습니다. |
 | `metrics <file>` | 지표와 난이도 |
 | `tokens <file> [--format text\|json\|decaf]` | 토큰 (`decaf`는 컴파일러 과제 PA1 출력 형식) |
 | `clones <file>... [--min-tokens N]` / `similarity <a> <b>` | 클론과 유사도 |
 | `serve [--port 8080] [--host 127.0.0.1]` | REST API 서버 |
 
 **REST API**: `POST /analyze`, `/metrics`, `/tokenize`는 `{"language": "python", "code": "..."}` 또는 `{"name": "App.tsx", "code": "const App = () => <h1>Hello</h1>;"}` 형식을 받습니다. `POST /clones`는 `{"files": [...], "minTokens": 30}`, `POST /similarity`는 `{"first": {...}, "second": {...}}`를 받습니다. `GET /health`와 `/languages`도 있습니다. 요청 본문은 1 MiB까지 받습니다. 인증과 요청 수 제한이 없으니 인터넷에 그대로 공개하지 마세요.
+
+### 변경 줄 리뷰와 SARIF
+
+이 기능은 현재 소스에서 `mvn package`로 빌드한 JAR에 포함됩니다. 저장소 루트에서 실행하고 분석할 파일은 변경 후 버전으로 준비합니다.
+
+```bash
+java -jar target/code-analyzer-0.2.0.jar rules --format json
+git diff --no-color --no-ext-diff --output=target/review.patch HEAD -- src/Main.java app.py
+java -jar target/code-analyzer-0.2.0.jar analyze src/Main.java app.py --diff target/review.patch --format sarif --fail-on high > target/review.sarif
+```
+
+위 예시는 HEAD와 작업 트리 사이의 변경을 검토합니다. PR에서는 해당 PR의 head를 체크아웃한 뒤 `HEAD` 대신 `origin/main...HEAD`처럼 기준 브랜치와의 공통 조상부터 비교합니다. Windows PowerShell 5.1에서 리디렉션으로 인한 인코딩 변환을 피하려면 마지막 줄을 명령 프롬프트에서 실행합니다.
+
+- `--diff`는 패치에서 파일을 열지 않습니다. 명시한 파일 중 추가·수정 줄이 있는 파일을 **전체 분석**하고, 그 줄과 범위가 겹치는 발견만 보고합니다. 삭제 전용 변경과 미변경 파일은 건너뜁니다. 새 경로 기준으로 비교하므로 실행 위치와 경로가 맞아야 합니다.
+- `---`, `+++`, `@@` 헤더를 포함한 Git unified diff를 사용합니다. 빈 diff는 빈 결과입니다. hunk 줄 수가 맞지 않으면 종료 코드 2로 거절합니다. 패치가 실제 소스와 같은 커밋에서 생성됐는지는 호출자가 확인해야 합니다.
+- 지표와 구문 오류는 파일 전체 기준입니다. 규칙을 지원하지 않는 언어는 JSON에서 `rulesApplied=false`입니다. SARIF 결과가 비어 있어도 검사 범위와 파싱 오류를 따로 확인합니다.
+- JSON의 기존 `rule` 필드는 유지하며 `endLine`, `endColumn`, `fingerprint`, `remediation`을 추가했습니다. 줄·열은 1부터 시작하고 끝 문자를 포함합니다. fingerprint는 규칙 ID, 구분자를 통일한 파일 경로, 공백을 정규화한 시작 줄을 SHA-256으로 해시합니다. 줄 번호가 밀려도 유지되지만 파일명 변경 시 바뀌며 같은 문장이 반복되면 같을 수 있습니다.
+
+#### 설정 파일
+
+`analyze`는 실행 디렉터리의 `.codeanalyzer.json`을 자동으로 읽습니다. `--config 경로`를 지정하면 해당 파일만 사용합니다. 기존 JSON 파서를 재사용해 Java 8 코어에 런타임 의존성을 추가하지 않았습니다. PR 자동화에서는 신뢰할 수 있는 기준 브랜치의 설정을 명시하세요.
+
+```json
+{
+  "rules": {
+    "todo-comment": false,
+    "unused-import": true,
+    "sql-injection": "critical"
+  },
+  "exclude": ["**/generated/**", "vendor/**"],
+  "failOn": "high"
+}
+```
+
+- `false`는 해당 규칙의 보고를 끄며 `true` 또는 생략은 기존 문맥별 심각도를 유지합니다. 심각도 이름을 지정하면 그 값으로 덮어씁니다. 모르는 규칙 ID나 설정 키는 오류입니다.
+- `exclude`는 저장소 상대 경로를 Java NIO glob으로 비교합니다. 앞의 `**/`는 루트도 포함합니다. 제외 파일은 CLI에서 읽지 않습니다.
+- 명령행 `--fail-on`이 설정의 `failOn`보다 우선합니다. 설정과 diff를 적용한 뒤 기준 이상이면 종료 코드 1입니다. 둘 다 생략하면 발견 때문에 실패하지 않습니다. 기존 파일 읽기 오류도 종료 코드 1이므로 표준 오류를 함께 확인하세요.
+
+#### Java 라이브러리
+
+```java
+import io.github.kkami121.codeanalyzer.CodeAnalyzer;
+import io.github.kkami121.codeanalyzer.SourceFile;
+import io.github.kkami121.codeanalyzer.analysis.*;
+import io.github.kkami121.codeanalyzer.sarif.SarifWriter;
+
+// configJson, patchText, content는 호출자가 준비한 문자열입니다.
+AnalysisConfig config = AnalysisConfig.parse(configJson);
+DiffParser diff = DiffParser.parse(patchText);
+SourceFile file = new SourceFile("app.py", content);
+if (!config.excludes(file.name())) {
+    AnalysisReport review = CodeAnalyzer.analyze(file).filter(config, diff);
+    String sarif = SarifWriter.write(review);
+    for (Finding f : review.findings()) {
+        System.out.println(f.ruleId() + " " + f.remediation());
+    }
+}
+for (Rule rule : CodeAnalyzer.rules()) {
+    System.out.println(rule.id() + " " + rule.goodExample());
+}
+```
+
+라이브러리는 설정 파일을 자동으로 읽지 않습니다. 기본 설정은 `AnalysisConfig.DEFAULT`, 전체 검사는 `filter(config, null)`입니다. `diff.ranges(path)`는 새 파일의 시작 줄과 끝 줄을 양쪽 포함으로 반환합니다. 여러 파일은 `SarifWriter.write(reports)`에 `Iterable<AnalysisReport>`를 넘깁니다.
+
+| 분석기 심각도 | SARIF level |
+|---|---|
+| INFO, LOW | `note` |
+| MEDIUM | `warning` |
+| HIGH, CRITICAL | `error` |
+
+SARIF는 UTF-16 코드 단위로 열을 세고 끝 열은 마지막 문자 다음 위치입니다. 원래 심각도는 `properties.severity`에 보존합니다. [OASIS SARIF 2.1.0 스키마](https://github.com/oasis-tcs/sarif-spec/blob/main/sarif-2.1/schema/sarif-schema-2.1.0.json)를 `src/test/resources/sarif-schema-2.1.0.json`에 두고 테스트에서 검증합니다. [GitHub code scanning](https://docs.github.com/en/code-security/reference/code-scanning/sarif-files/sarif-support) 업로드와 PR 댓글 게시 기능은 아직 포함하지 않습니다.
 
 ### AI 작성 코드 검토용 평가 실험
 
@@ -134,7 +204,7 @@ Java가 설치돼 있다면 jar로 바로 실행해도 됩니다: `java -jar cod
 | `split` | `train` 또는 `test`; 같은 그룹은 양쪽에 넣지 않음 |
 | `provenance` | 라벨의 근거(작성 기록, 생성 도구·모델·설정 등) |
 
-기존 저장소의 소스 파일은 작성 이력이 검증되지 않았으므로 사람 작성 샘플로 자동 분류하지 않았습니다. AI 생성 샘플은 프롬프트와 모델을 기록하고, 사람 작성 샘플은 AI 도구 사용 여부를 확인하세요. 과제와 난이도가 비슷한 두 집단을 모으고, 생성 코드의 수정본과 동일 과제의 변형은 같은 `group`에 넣으세요. 제출 코드에 개인정보나 비밀값이 있으면 수집 전에 제거하세요.
+작성 이력을 확인할 수 있는 샘플만 사용하세요. AI 생성 샘플은 프롬프트와 모델을 기록하고, 사람 작성 샘플은 AI 도구 사용 여부를 확인하세요. 과제와 난이도가 비슷한 두 집단을 모으고, 생성 코드의 수정본과 동일 과제의 변형은 같은 `group`에 넣으세요. 제출 코드에 개인정보나 비밀값이 있으면 수집 전에 제거하세요.
 
 서버를 실행한 다음 평가 스크립트를 사용합니다.
 
@@ -156,7 +226,7 @@ python tools/evaluate_origin.py data/origin/manifest.csv --features-out origin-f
 
 학습 과제의 짝 비교에서 AI 코드의 토큰 수 중앙 차이는 Rosetta에서 사람 코드보다 **+16**, HumanVsAICode에서 **−19.3**입니다. 출처마다 방향이 달라 코드 길이가 안정적인 작성 주체 신호라고 볼 수 없습니다. 이 비교는 공개 데이터의 기준선 실험이며 실제 검토 요청 API에 넣을 모델로 확정하지 않았습니다.
 
-### 확장 공개 데이터와 XML 검증 (2026-12-01)
+### 공개 연구 데이터 확장 평가 (2026-12-01)
 
 `tools/benchmark_public_origin.py`는 [HumanVsAICode](https://huggingface.co/datasets/OSS-forge/HumanVsAICode)에서 언어별 5,000개 과제를 무작위 추출하고, [H-AIRosettaMP](https://huggingface.co/datasets/isThisYouLLM/H-AIRosettaMP)의 Java·Python 과제는 모두 사용합니다. 같은 과제는 학습·시험에 나누지 않고, 반복 수록된 Rosetta 사람 코드는 중복 제거합니다. Rosetta 원본의 들여쓰기용 NBSP는 일반 공백으로 바꿔 분석합니다. 원본 데이터의 이용 조건은 각 데이터셋 페이지에서 확인하세요.
 
@@ -178,10 +248,6 @@ python tools/benchmark_public_origin.py --server http://127.0.0.1:8080 --oss-gro
 | Python | 27,563 / 27,330 | 106 / 1,191 | 800 / 4,148 |
 
 출처별 차이가 큽니다. Rosetta 사람 코드 오탐은 Java 87/176, Python 60/197이었고, HumanVsAICode 사람 코드는 Java 34/1,025, Python 46/994였습니다. 이 공개 데이터 결과만으로 실제 제출 코드의 작성자를 판정하면 안 됩니다.
-
-WebSquare XML 1,031개는 `tools/audit_xml_corpus.py`로 검사했습니다. 모두 XML 파서로 읽혔고 `<script>` 요소는 1,572개였습니다. 새 XML 렉서도 1,031개를 모두 어휘 오류 없이 읽었습니다(1,030개 API, 1 MiB 요청 제한을 넘는 1개 CLI). 사용자 확인에 따른 `human` 라벨과 원본 파일 SHA-256은 `data/origin/sircle-xml-manifest.csv`에, XML 검사 결과는 `data/origin/sircle-xml-audit.json`과 `data/origin/sircle-xml-lexer-audit.json`에 로컬로 저장했습니다. 다시 파싱 검사와 매니페스트 생성을 하려면 `python tools/audit_xml_corpus.py "<XML 폴더>" --out data/origin/sircle-xml-audit.json --manifest-out data/origin/sircle-xml-manifest.csv`를 실행하세요. 현재 API는 XML의 토큰·지표만 계산하며 내부 JavaScript 자동 추출과 XML 구문·보안 규칙은 지원하지 않습니다. 비교할 AI 작성 XML도 없어 AI 작성 여부 오탐률은 아직 측정할 수 없습니다.
-
-같은 Sircle 프로젝트의 `src/kr/co/sw/trade` Java 678개도 사용자 확인에 따라 모두 `human`으로 취급해 별도 시험했습니다. `python tools/evaluate_human_java_corpus.py "<Java 폴더>" --server http://127.0.0.1:8080`을 실행하면, 공개 데이터의 **학습 분할로만** 학습한 Java 모델과 임계값을 고정한 채 모든 파일의 점수를 `data/origin/sircle-java-audit/`에 기록합니다. 678개 모두 어휘·지표 분석에 성공했지만 **571개(84.2%)가 AI 검토 대상으로 잘못 표시**됐습니다. 공개 학습 데이터의 사람 코드 줄 수 중앙값은 11줄, Sircle은 112줄이어서 입력 형태부터 크게 다릅니다. 이 모델은 실제 파일 단위 판정에 사용하면 안 됩니다. Sircle 파일을 모델 학습이나 임계값 조정에 사용하지 않았습니다.
 
 ## 규칙
 
@@ -206,6 +272,7 @@ WebSquare XML 1,031개는 `tools/audit_xml_corpus.py`로 검사했습니다. 모
 
 ## 한계
 
+- XML은 토큰 분리와 지표 계산만 지원합니다. 내부 JavaScript 자동 추출과 XML 구문·보안 규칙 검사는 지원하지 않습니다.
 - **AI 작성 여부는 판정하지 않습니다.** 코드만으로 작성자를 신뢰성 있게 가려내는 방법은 없고, 오탐은 사람을 잘못 의심하게 만듭니다. 스타일 지표는 리뷰를 돕는 참고용입니다.
 - 보안 분석은 규칙 기반입니다. 데이터 흐름은 **함수 안의 변수 대입까지만** 따라가고, 함수나 파일을 넘나드는 taint 분석은 하지 않습니다. 그래서 놓치는 취약점이 있을 수 있습니다.
 - 파서는 의미 분석(타입 검사, 이름 해석)을 하지 않습니다. switch/match의 패턴은 세부 구조 없이 건너뜁니다.
